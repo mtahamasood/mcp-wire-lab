@@ -12,6 +12,7 @@ Sections:
 2. Phases 3, 4 and 7 (reviewer: Opus 5.5): disposition table, then the report as written, then
    the results of `mutants-07.json`.
 3. Test flakes after Stage A (builder: Opus 5.5): disposition table and the measurements.
+4. Heavy runs on the shared machine (builder: Opus 5.5): incidents of session 6 and their fixes.
 
 ## 1. Phases 5 and 6
 
@@ -1272,3 +1273,25 @@ mutation agents ran; "busy" adds four `while :; do :; done` processes (D4's `str
 
 `tap/http.py` is unchanged: no flake was in the tap, so the phase 7 mutation run on
 `phase-08-mutants-07` needs no re-check for this branch.
+
+## 4. Heavy runs on the shared machine
+
+### Disposition
+
+Branch `phase-08-heavy-lock`. In phase 8 session 6, parallel agents shared one 4-CPU machine and
+serialized their heavy runs (mutation batches, gates, timing tests) with an ad-hoc `flock` on a
+scratch file. Findings are numbered `P8-OPS-<n>`. The design is A52 in
+`audits/autonomous-decisions.md`; the C rows (provisional numbers C215 onward) are in
+`specs/phases/08-final-pass/validation.md`. The tool is `tools/heavy.py`; `scripts/gate.sh` uses it.
+
+| Finding | Severity | Disposition | Fix and test (C row) |
+| --- | --- | --- | --- |
+| P8-OPS-1 | major | A mutation run started before the lock rule existed and ran unlocked; two other heavy runs overlapped it, so its verdicts could not be trusted and were re-run (1 of 59 changed). Fixed for the gate: `scripts/gate.sh` takes the lock itself, so it cannot run unlocked by being started the wrong way, and `heavy.py status` flags any running `tools/mutate.py` or `scripts/gate.sh` whose environment lacks `MCP_LAB_HEAVY_HELD` as `UNLOCKED`. `tools/mutate.py` taking the lock itself is part B (after the branch that changes it merges) | `tests/test_heavy.py::HeavyRunTest::test_two_runs_never_overlap`, `tests/test_heavy.py::HeavyStatusTest::test_status_flags_an_unlocked_mutation_run`, `tests/test_gate.py::GateLockTest::test_g1_to_g3_run_before_the_gate_queues_for_the_lock` (C215, C219, C220) |
+| P8-OPS-2 | major | flock has no order or priority: long batches (about 40-80 min) took the lock ahead of short merge-blocking jobs, and one agent's batch was stopped three times to swap them. Fixed: waiters are served by priority (high, normal, low), then by queue time; `--priority` or `MCP_LAB_HEAVY_PRIORITY=high` puts a short run first. Priority never stops the holder, so no batch is interrupted | `tests/test_heavy.py::HeavyRunTest::test_high_waiter_runs_before_an_earlier_normal_waiter`, `tests/test_heavy.py::HeavyRunTest::test_equal_priority_waiters_run_in_queue_order` (C216) |
+| P8-OPS-3 | minor | A short job took the lock, then failed at once on a setup problem (leftovers in `runs/` from an earlier gate, which `tools/mutate.py` refuses) and lost its turn to a 40-minute batch. Fixed for the gate: G1-G3 (provenance, lint, types) run before it queues, and a passing gate removes the `runs/` entries it created; a failing gate keeps them for reading and prints how many it left. Pending (part B): `tools/mutate.py` checks its spec and `runs/` before it queues, and gains a `--check` | `tests/test_gate.py::GateRunsCleanupTest::test_success_removes_only_the_new_entries`, `tests/test_gate.py::GateRunsCleanupTest::test_failure_keeps_new_entries_and_says_how_many` (C220, C221) |
+| P8-OPS-4 | minor | Nobody could see the holder or the queue without `lsof` and `ps`. Fixed: `python3 tools/heavy.py status` prints the holder (label, pid, alive or dead, the command's pid, command, since), the queue in serving order and the unlocked runs; a waiter prints its position and the holder when it starts waiting and when its position changes | `tests/test_heavy.py::HeavyStatusTest::test_status_shows_holder_and_queue` (C219) |
+
+The lock lasts as long as the command, not the wrapper: the command inherits the locked
+descriptor, so a killed `heavy.py` does not free a lock its command still holds
+(`tests/test_heavy.py::HeavyRunTest::test_killed_holder_keeps_the_lock_until_its_command_exits`,
+C215).

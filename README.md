@@ -110,6 +110,7 @@ prints the same text on stderr and exits non-zero.
 | `node clients/sdk/src/main.ts <tour\|server-tour> -- <server command>` | The SDK client without the tap. `--caps` chooses the capabilities it declares; `--era 2026-07-28` (tour only) runs the new era. `--url <url>` instead of `-- <server command>` uses the SDK's HTTP transport. |
 | `python3 tools/mutate.py [--only ID,ID] <spec.json>` | Mutation runner: applies each exact text replacement in the spec to a temp copy, runs its test command, reports killed or survived (`-h` shows the spec format). |
 | `scripts/gate.sh` | Every automated check; needs `uv`. Contributors run it before a commit. |
+| `python3 tools/heavy.py status` | Who holds the heavy-run lock, who is waiting for it, and any mutation run or gate running without it. `python3 tools/heavy.py run [--priority high] -- <command>` runs a heavy command under the lock. |
 
 ## What is where
 
@@ -183,6 +184,15 @@ every runnable block in a lesson runs and prints what the lesson says it prints 
 that the atlas is current with the schemas and the lessons (G10), a check
 that no run output is tracked (G11), and a check that every test a validation row names exists (G12). Some things are not checked by any gate: see the Result in
 [`specs/phases/01-wire-tap/validation.md`](specs/phases/01-wire-tap/validation.md).
+
+Heavy runs take turns on one machine. `scripts/gate.sh` runs G1-G3 at once, then waits for a
+lock shared by every worktree of the clone (`tools/heavy.py`) and runs the rest holding it. Run a
+mutation batch the same way: `python3 tools/heavy.py run --label <name> -- python3 tools/mutate.py
+<spec>`. `python3 tools/heavy.py status` shows who holds the lock and who is waiting. Waiters are
+served by priority, then in the order they queued; set `MCP_LAB_HEAVY_PRIORITY=high` for a short
+run that blocks a merge (it never interrupts the run holding the lock). A passing gate removes the
+`runs/` entries it made; a failing one keeps them, and `tools/mutate.py` will not start until they
+are removed.
 
 The reasoning behind the project lives in [`specs/`](specs/).
 
