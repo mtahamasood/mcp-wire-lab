@@ -10,7 +10,8 @@ The spec is JSON:
                 "command": "python3 -m unittest tests.test_show",
                 "timeout": 120, "note": "why",
                 "equivalent": "reason it cannot change behaviour"}]}
-                                                          timeout, note, equivalent: optional
+                                                          timeout, note, equivalent: optional;
+                                                          a timeout is a positive number of seconds
 
 The tree (git-tracked and untracked-but-not-ignored files; every file if DIR is not a git
 repo) is copied once into a temp dir, and the real tree is never touched. Each distinct command
@@ -18,8 +19,10 @@ runs once unmutated first; a red baseline stops the run. For each mutant, `old` 
 exactly once in `file` (else it is an error, not a kill). The command runs with
 PYTHONDONTWRITEBYTECODE=1 and a clean `runs/`, so one mutant's recordings cannot satisfy another.
 Afterwards the file is restored and compared byte for byte with the original. When a command
-ends, or times out, everything it started is killed, including a child in a group of its own
-(found by an environment tag, on Linux; elsewhere only the command's process group is killed).
+ends, or times out, everything it started is killed: its process group, and on Linux every
+process that carries the run's environment tag or is in the command's session (a child in a group
+of its own, even one that cleared its environment, as `env -i` does). Elsewhere only the process
+group is killed. A child that left the session as well (setsid) and cleared the tag escapes.
 
 A mutant with a non-empty `equivalent` reason is one the report has signed as unable to change
 behaviour. It still runs; if it survives its verdict is `equivalent` (with the reason) and it does
@@ -39,6 +42,7 @@ from __future__ import annotations
 
 import filecmp
 import json
+import math
 import os
 import shlex
 import shutil
@@ -85,6 +89,10 @@ def load_spec(path: Path) -> tuple[list[str], list[dict[str, Any]]]:
                 raise SetupError(f"mutant {m.get('id', '?')!r}: missing or bad {key!r}")
         if m["id"] in seen:
             raise SetupError(f"duplicate mutant id {m['id']!r}")
+        if "timeout" in m:
+            t = m["timeout"]
+            if isinstance(t, bool) or not isinstance(t, int | float) or not 0 < t < math.inf:
+                raise SetupError(f"mutant {m['id']!r}: 'timeout' must be a positive number")
         eq = m.get("equivalent")
         if "equivalent" in m and (not isinstance(eq, str) or not eq.strip()):
             raise SetupError(f"mutant {m['id']!r}: 'equivalent' needs a non-empty reason")
@@ -144,13 +152,25 @@ def failing_tests(output: str) -> list[str]:
     return [ln.strip() for ln in output.splitlines() if ln.startswith(("FAIL:", "ERROR:"))]
 
 
-def tagged_pids(tag: str) -> list[int]:
-    """Pids of the live processes started under `tag` (Linux: read from /proc, else none).
+def session_of(pid: str) -> int | None:
+    """The session id of a process, from the sixth field of /proc/<pid>/stat (None if gone)."""
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as f:
+            fields = f.read().rsplit(b")", 1)[1].split()
+    except OSError:
+        return None
+    return int(fields[3])
+
+
+def tagged_pids(tag: str, session: int) -> list[int]:
+    """Pids of the live processes started under `tag` or in `session` (Linux, else none).
 
     The tag is in the environment the command was given, which every descendant inherits, so
-    this finds a child that is in a group or session of its own, or whose parent has gone. The
-    variable holds the tags of every run it is nested in, colon-separated (this tool run by a
-    mutated test suite of another run), so an outer run finds what an inner one started too.
+    this finds a child that is in a group of its own, or whose parent has gone. A child that
+    cleared its environment (`env -i`) has lost the tag, but stays in the command's session
+    (the command is its leader) unless it started a session of its own. The variable holds the
+    tags of every run it is nested in, colon-separated (this tool run by a mutated test suite of
+    another run), so an outer run finds what an inner one started too.
     """
     prefix = f"{TAG_VAR}=".encode()
     wanted = tag.encode()
@@ -161,6 +181,9 @@ def tagged_pids(tag: str) -> list[int]:
     found = []
     for name in names:
         if not name.isdigit() or int(name) == os.getpid():
+            continue
+        if session_of(name) == session:
+            found.append(int(name))
             continue
         try:
             with open(f"/proc/{name}/environ", "rb") as f:
@@ -174,10 +197,10 @@ def tagged_pids(tag: str) -> list[int]:
     return found
 
 
-def kill_tagged(tag: str) -> None:
-    """SIGKILL everything started under `tag`, until none is left (a dying one may fork)."""
+def kill_tagged(tag: str, session: int) -> None:
+    """SIGKILL all under `tag` or in `session`, until none is left (a dying one may fork)."""
     for _ in range(10):
-        pids = tagged_pids(tag)
+        pids = tagged_pids(tag, session)
         if not pids:
             return
         for pid in pids:
@@ -192,8 +215,10 @@ def run_command(command: str, cwd: Path, timeout: float) -> tuple[int | None, fl
     """Exit code (None on timeout), seconds, failing tests.
 
     Nothing the command started outlives it: on a timeout, and when it has ended, the process
-    group dies and so does every process under the command's tag (a child in a group of its own,
-    like the tap's upstream, is not in the group).
+    group dies and so does every process under the command's tag or in its session (a child in a
+    group of its own, like the tap's upstream, is not in the group). The output goes to a file,
+    not a pipe, so a child that holds it open does not keep the tool waiting after the command
+    has ended.
     """
     tag = uuid.uuid4().hex
     outer = os.environ.get(TAG_VAR)
@@ -203,33 +228,31 @@ def run_command(command: str, cwd: Path, timeout: float) -> tuple[int | None, fl
         TAG_VAR: f"{outer}:{tag}" if outer else tag,
     }
     start = time.monotonic()
-    proc = subprocess.Popen(
-        shlex.split(command),
-        cwd=cwd,
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        errors="replace",
-        start_new_session=True,
-    )
-    try:
-        out, _ = proc.communicate(timeout=timeout)
-        code: int | None = proc.returncode
-    except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
-        kill_tagged(tag)  # before communicate(): a child in its own group may hold the pipe
-        out, _ = proc.communicate()
-        code = None
-    finally:
-        kill_tagged(tag)
-    return code, time.monotonic() - start, failing_tests(out or "")
+    with tempfile.TemporaryFile() as sink:
+        proc = subprocess.Popen(
+            shlex.split(command),
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=sink,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            code: int | None = proc.wait(timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            code = None
+        finally:
+            kill_tagged(tag, proc.pid)
+        sink.seek(0)
+        out = sink.read().decode(errors="replace")
+    return code, time.monotonic() - start, failing_tests(out)
 
 
 def timeout_of(mutant: dict[str, Any], default: float) -> float:
-    value = mutant.get("timeout", default)
-    return float(value) if isinstance(value, int | float) else default
+    return float(mutant.get("timeout", default))
 
 
 def run_mutant(

@@ -283,6 +283,23 @@ class HttpWireTest(Case):
             self.assertEqual(entry["headers"]["mcp-protocol-version"], "2025-06-18",
                              entry["method"])
 
+    def test_a_later_reply_under_the_initialize_id_does_not_change_the_version(self) -> None:
+        # C64 (F4 of the review of the phase 8 mutants): manual mode sends ids as typed, so a
+        # later request can reuse the initialize id. Its result has no `protocolVersion`; the
+        # version the first reply fixed stays, and the next POST still names it.
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        wire.send_line(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                   "params": {}}))
+        wire.join(5)
+        self.assertEqual(wire.protocol_version, "2025-11-25")
+        wire.send_line(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}))
+        wire.join(5)
+        wire.notify("notifications/x")
+        self.assertTrue(fake.wait_for(lambda e: b"notifications/x" in e["body"]))
+        self.assertEqual(wire.protocol_version, "2025-11-25")
+        self.assertEqual(fake.posted()[-1]["_headers"]["mcp-protocol-version"], "2025-11-25")
+
     def test_json_and_sse_bodies_reach_the_line_handler(self) -> None:
         asked: list[dict[str, Any]] = []
 

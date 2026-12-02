@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shlex
@@ -12,9 +13,14 @@ import time
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 MUTATE = ROOT / "tools" / "mutate.py"
+_spec = importlib.util.spec_from_file_location("mutate_under_test", MUTATE)
+assert _spec is not None and _spec.loader is not None
+mutate = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mutate)
 
 CALC = "def add(a, b):\n    return a + b\n"
 CHECK = (
@@ -432,6 +438,20 @@ class MutateTest(unittest.TestCase):
         self.assert_dead_after(pidfile)
 
     @unittest.skipUnless(Path("/proc/self/environ").exists(), "needs /proc")
+    def test_a_command_that_ended_is_not_waited_for_while_a_child_holds_its_output(self) -> None:
+        # F3 of the review of P8-MU-1: a test that fails at once and leaves a child holding the
+        # output is a plain kill, with its failing test named, not a timeout after the full wait.
+        mutant, pidfile = self.own_session_child_test("hold", hang=False, holds_pipe=True)
+        started = time.monotonic()
+        done = self.run_tool([mutant], "--timeout", "20", timeout=60)
+        self.assertLess(time.monotonic() - started, 12)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(
+            done.stdout, r"\| HOLD \| calc.py \| killed \| [0-9.]+ \| exit 1; FAIL: test_child"
+        )
+        self.assert_dead_after(pidfile)
+
+    @unittest.skipUnless(Path("/proc/self/environ").exists(), "needs /proc")
     def test_only_the_processes_of_the_run_are_killed(self) -> None:
         # P8-MU-1: the tag tells this run's processes from any other. A run of the tool inside
         # a mutated test suite is itself under the outer run's tag, and a bystander must live.
@@ -481,6 +501,149 @@ class MutateTest(unittest.TestCase):
             outer, _, inner = value.partition(":")
             self.assertEqual(outer, "outer-run", value)
             self.assertGreaterEqual(len(inner), 16, value)
+
+
+def pid_alive(pid: int) -> bool:
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except OSError:
+        return False
+    return state != "Z"
+
+
+class KillTest(unittest.TestCase):
+    """The kill code of `tools/mutate.py` (C173, C164), called in this process."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = Path(self._tmp.name)
+
+    def a_gone_pid(self) -> int:
+        child = subprocess.Popen([sys.executable, "-c", "pass"])
+        child.wait()
+        return child.pid
+
+    def test_a_process_that_has_gone_since_the_scan_does_not_stop_the_tool(self) -> None:
+        # C173: the scan found a pid that exits before the kill; the kill goes on with the next
+        # scan (a raise here would end the whole run, mid-way through its mutants).
+        scans = iter([[self.a_gone_pid()], []])
+        with mock.patch.object(mutate, "tagged_pids", lambda *_: next(scans)):
+            mutate.kill_tagged("t", -1)
+
+    def test_a_system_without_proc_has_no_tagged_pids(self) -> None:
+        # C173: where /proc cannot be listed (not Linux) the scan finds nothing and only the
+        # process group is killed; the tool does not stop.
+        with mock.patch.object(mutate.os, "listdir", side_effect=OSError("no /proc")):
+            self.assertEqual(mutate.tagged_pids("t", -1), [])
+
+    def test_the_kill_goes_on_until_a_scan_finds_none(self) -> None:
+        # C173: a process that was killed may have forked first; one round is not enough.
+        seen: list[int] = []
+        scans = iter([[self.a_gone_pid()], [self.a_gone_pid()], []])
+
+        def scan(tag: str, session: int) -> list[int]:
+            seen.append(1)
+            return next(scans)
+
+        with mock.patch.object(mutate, "tagged_pids", scan):
+            mutate.kill_tagged("t", -1)
+        self.assertEqual(len(seen), 3)
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_the_session_of_a_process_is_read_from_proc_and_a_gone_one_has_none(self) -> None:
+        # C173: the session id is the sixth field of /proc/<pid>/stat.
+        self.assertEqual(mutate.session_of(str(os.getpid())), os.getsid(0))
+        self.assertIsNone(mutate.session_of(str(self.a_gone_pid())))
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_a_process_is_found_by_its_session_without_the_tag(self) -> None:
+        # C173: a child that cleared its environment (env -i) has lost the tag but is still in
+        # the command's session; it is found by that.
+        child = subprocess.Popen(
+            ["env", "-i", sys.executable, "-c", "import time; time.sleep(60)"],
+            start_new_session=True,
+        )
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        self.assertEqual(mutate.tagged_pids("no-such-tag", child.pid), [child.pid])
+        self.assertEqual(mutate.tagged_pids("no-such-tag", -1), [])
+
+    def test_a_timeout_in_a_spec_must_be_a_positive_number(self) -> None:
+        # D8: a setting that is silently ignored is a defect: "1" used to give the default.
+        spec = self.dir / "spec.json"
+        mutant: dict[str, Any] = {"id": "M", "file": "f", "old": "o", "new": "n", "command": "c"}
+        bads: list[Any] = ["1", "abc", True, None, [], 0, -5, float("nan"), float("inf")]
+        for bad in bads:
+            mutant["timeout"] = bad
+            spec.write_text(json.dumps({"mutants": [mutant]}))
+            with self.assertRaises(mutate.SetupError, msg=repr(bad)) as raised:
+                mutate.load_spec(spec)
+            self.assertIn("'timeout'", str(raised.exception))
+        for good in (1, 2.5, 300):
+            mutant["timeout"] = good
+            spec.write_text(json.dumps({"mutants": [mutant]}))
+            mutate.load_spec(spec)
+            self.assertEqual(mutate.timeout_of(mutant, 9.0), float(good))
+        del mutant["timeout"]
+        self.assertEqual(mutate.timeout_of(mutant, 9.0), 9.0)
+
+    def run_command(self, script: str, timeout: float) -> tuple[int | None, float, list[str]]:
+        (self.dir / "cmd.py").write_text(script)
+        done: tuple[int | None, float, list[str]] = mutate.run_command(
+            f"{sys.executable} cmd.py", self.dir, timeout
+        )
+        return done
+
+    def child_pid(self) -> int:
+        pid = int((self.dir / "child.pid").read_text())
+        self.addCleanup(lambda: os.kill(pid, 9) if pid_alive(pid) else None)
+        return pid
+
+    def child_script(self, popen_args: str) -> str:
+        return (
+            "import subprocess, sys, time\n"
+            "c = subprocess.Popen(['env', '-i', sys.executable, '-c',"
+            f" 'import time; time.sleep(60)'], {popen_args})\n"
+            f"open({str(self.dir / 'child.pid')!r}, 'w').write(str(c.pid))\n"
+            "time.sleep(60)\n"
+        )
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_a_group_member_that_cleared_its_environment_dies_with_a_timeout(self) -> None:
+        # C164: the whole process group dies, not only the command. The child has lost the tag
+        # (env -i, as scripts/record.sh starts the server) but is in the command's group; it
+        # holds the output, so the run must also end well before the child would.
+        started = time.monotonic()
+        code, _, _ = self.run_command(self.child_script(""), 2.0)
+        self.assertLess(time.monotonic() - started, 20)
+        self.assertIsNone(code)
+        self.assertFalse(pid_alive(self.child_pid()), "a member of the group outlived the timeout")
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed(self) -> None:
+        # C173: no tag and no shared group (as the tap starts its upstream, under record.sh's
+        # env -i), but still in the command's session: it does not outlive the run.
+        started = time.monotonic()
+        code, _, _ = self.run_command(self.child_script("process_group=0"), 2.0)
+        self.assertLess(time.monotonic() - started, 20)
+        self.assertIsNone(code)
+        self.assertFalse(pid_alive(self.child_pid()), "a child in a group of its own survived")
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_a_timeout_reaps_the_command(self) -> None:
+        # C164: the killed command is waited for, not left a zombie until the tool ends.
+        started: list[subprocess.Popen[Any]] = []
+        real = subprocess.Popen
+
+        def popen(*args: Any, **kwargs: Any) -> subprocess.Popen[Any]:
+            started.append(real(*args, **kwargs))
+            return started[-1]
+
+        with mock.patch.object(mutate.subprocess, "Popen", popen):
+            code, _, _ = self.run_command("import time\ntime.sleep(60)\n", 1.0)
+        self.assertIsNone(code)
+        self.assertIsNotNone(started[0].returncode, "the killed command was not waited for")
 
 
 if __name__ == "__main__":
