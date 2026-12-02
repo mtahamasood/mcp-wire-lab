@@ -12,6 +12,7 @@ Sections:
 2. Phases 3, 4 and 7 (reviewer: Opus 5.5): disposition table, then the report as written, then
    the results of `mutants-07.json`.
 3. Test flakes after Stage A (builder: Opus 5.5): disposition table and the measurements.
+4. Findings of the mutation run of phase 8's own code (`phase-08-mutants-08`): P8-MU-1.
 
 ## 1. Phases 5 and 6
 
@@ -1272,3 +1273,13 @@ mutation agents ran; "busy" adds four `while :; do :; done` processes (D4's `str
 
 `tap/http.py` is unchanged: no flake was in the tap, so the phase 7 mutation run on
 `phase-08-mutants-07` needs no re-check for this branch.
+
+## 4. Findings of the phase 8 mutation run
+
+Branch `phase-08-mutants-08`, `audits/mutants/phase-08.json`; the table and the survivors are in
+`audits/mutation-final-pass.md`, *Phase 8*. Findings are numbered `P8-MU-<n>`. The C row is in
+`specs/phases/08-final-pass/validation.md`.
+
+| Finding | Severity | Disposition | Commit and test (C row) |
+| --- | --- | --- | --- |
+| P8-MU-1 | minor | reproduced, fixed (tooling). `tools/mutate.py` killed only the command's process group on a timeout. A child in a session or group of its own (the tap starts its upstream so) was left alive, and when it held the command's output open the tool waited in `communicate()` for as long as the child lived (the guard of the first test, 120 s, tripped on the old tool). A mutated test suite that started such a child left it behind for good: stray `sleep(300)` processes were found after the red runs. The command now runs with `MUTATE_RUN_TAG` in its environment (an id of its own, appended to the tags of the runs it is nested in, so the tool run by a mutated suite of another run is found by the outer run too), and every process that carries the tag is found in `/proc/<pid>/environ` and sent SIGKILL until none is left, on a timeout (before `communicate()`) and after every command. Linux only; elsewhere the group is killed, as before. The first version replaced the outer tag with the inner one, so a mutated suite that ran the tool leaked its children; found by the run of `p8-mutate-*`, fixed with the colon list | `6765222`; `tests/test_mutate.py::MutateTest::test_a_timeout_kills_a_child_in_a_session_of_its_own`, `test_a_child_left_behind_by_a_command_that_ended_is_killed`, `test_only_the_processes_of_the_run_are_killed`, `test_the_command_runs_under_a_tag_of_its_own`, `test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (C173). The first two were red on the old tool (the first by its guard, the second by assertion) |
