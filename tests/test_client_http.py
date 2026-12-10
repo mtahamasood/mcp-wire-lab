@@ -803,7 +803,7 @@ class SilentCarrier:
 
 class HttpWireDetailTest(Case):
     """Phase 8 D9 (phase 7 C11-C15): the details of the raw client's HTTP transport that the
-    first tests left to the mutation run (rows C181-C189)."""
+    first tests left to the mutation run (rows C185-C189, C191)."""
 
     def test_a_404_to_a_request_with_no_session_ends_nothing(self) -> None:
         def script(fake: Fake, h: http.server.BaseHTTPRequestHandler, body: bytes) -> None:
@@ -1119,7 +1119,7 @@ class SseDataTest(unittest.TestCase):
 
 
 class HttpWireDetailTwoTest(Case):
-    """Phase 8 D9 (phase 7 C11-C15, C24, C203, C205), second part: rows C181-C189."""
+    """Phase 8 D9 (phase 7 C11-C15, C24, C203, C205), second part: rows C185-C189, C191."""
 
     def init_script(self, versions: list[str], extra_first: list[dict[str, Any]] | None = None
                     ) -> Script:

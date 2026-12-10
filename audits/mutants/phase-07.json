@@ -1063,8 +1063,7 @@
    "old": "            if data:\n                yield",
    "new": "            if True:\n                yield",
    "command": "python3 -m unittest tests.test_client_http",
-   "note": "C12: a blank line with no data yields an empty event",
-   "equivalent": "`_deliver`, the only caller, skips empty data, so an extra empty yield is dropped there."
+   "note": "C12: a blank line with no data yields an empty event"
   },
   {
    "id": "p7-wire-refused-any-id",
