@@ -34,9 +34,10 @@ Every runnable block printed what its `expect` block says. Every measured outcom
 03 exp 3, lesson 02 exp 3, lesson 04's `--delay`, `--timeout 1`) came out as stated, including
 `check: ok (77 frames)`, `37 pairs, 1 differs, 4 only in a`, step 21 and step 24 failures. I undid
 every edit with `git checkout` and `git status` was clean.
-Because the persona's Predict answers cannot truly be written blind by a reader who already
-holds the answers, "wrong answers vs lesson" means: where I could not derive the answer from the
-text above it, see findings 2 to 5.
+"Wrong answers vs lesson" counts commands whose output differed from the lesson. The walker could
+not write Predict answers blind (the walker already held them), so where an answer could not be
+derived from the text above the question, that is recorded as an unclear question, not a wrong
+answer: findings 2 to 5. Those are not in the column.
 
 ## Findings
 
@@ -125,13 +126,13 @@ The full log stays out of git (A5).
 
 | # | Finding | Disposition | What changed |
 | --- | --- | --- | --- |
-| 1 | README says npm reports "found 0 vulnerabilities" | Fixed | Re-checked in `clients/sdk` (`npm install`, `npm audit`): 1 critical advisory, `cross-spawn 7.0.0 - 7.1.0`; all three advisories named by `npm audit` are titled "on Windows". README no longer promises a count: says an advisory count may print, that these are Windows-only and nothing here runs on Windows or is exposed, and not to run `npm audit fix`. Lockfile and dependencies untouched. |
-| 2 | Lesson 01 Predict 1 to 2 use undefined terms | Fixed | Paragraph before Predict defines JSON-RPC, frame, request, notification, `ping` and the tap. `capabilities` is explained by Predict answer 3 and left as is. |
-| 3 | Lesson 02 Predict 1 asks about a cancellation never introduced | Fixed | Question now says the tour cancels one request and what that means; the answer is not in the question. |
+| 1 | README says npm reports "found 0 vulnerabilities" | Fixed | Re-checked in `clients/sdk` (`npm install`, `npm audit`): advisories print, all of the SDK client's Windows-only. README names no package and no count: it says counts change, that nothing is exposed (stdio, a private Unix socket, the tap on 127.0.0.1 only), and not to run `npm audit fix` because it rewrites the pinned lockfiles. Lockfiles and dependencies untouched. |
+| 2 | Lesson 01 Predict 1 to 2 use undefined terms | Fixed | Paragraph before Predict defines JSON-RPC (as MCP uses it), frame, request, notification, `ping` and the tap; Predict 2 now asks which id each reply carries and whether order could differ, so the definitions do not answer it. |
+| 3 | Lesson 02 Predict 1 asks about a cancellation never introduced | Fixed | Question says the tour cancels one request and what that means, then asks which one and whether the server still replies; the answer is not in the question. |
 | 4 | Lesson 03 Predict 3 and answer disagree | Fixed | Question reworded to "What does the worker thread buy?", which is what the answer says; *Read the source* now says "without the worker". |
 | 5 | Lesson 04 Predict 2, "batch" undefined | Fixed | One clause: JSON-RPC allows batches, so ask what this server does. |
 | 6 | Lesson 06 Goal long; Predict 5 early | Signed | Nit. The Run section says what the answer is, and moving a Predict after the tasks would defeat predicting. No change. |
-| 7 | Lesson 07 experiments 1 and 4 leave processes if stopped | Fixed | One sentence: `kill -INT` the PID in `tap_pid`, then `rm -r` the folder. |
+| 7 | Lesson 07 experiments 1 and 4 leave processes if stopped | Fixed | Parenthesis: run `kill -INT "$tap_pid"; rm -r "$dir"`. |
 | 8 | README gate time | Signed | "About 5 minutes" matches the measured run (about 6 minutes in a used clone); not misleading. Keep it in step if the gate grows. |
 
 Checks after the edits: `python3 -m unittest tests.test_lessons` (27 tests, ok), `tools/check_lessons.py`

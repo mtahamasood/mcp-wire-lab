@@ -248,11 +248,11 @@ The *Predict* answers:
 2. Four: the client's `initialize`, the server's reply to it, the server's first `roots/list`,
    and the client's answer to that. A request is told from a response by shape, and the two ids
    0 belong to two different counters.
-3. No deadlock in this client: the reply is built and written locally, so nothing in the answer
-   path waits for the reader (the tour passes even if the reply is sent on the reader thread). What
-   the worker thread buys is a slow handler (a model, a person) that does not stall the reader, so
-   the client's own replies, progress and cancellations are not held up behind it, and a handler
-   that sends its own request and waits for the reply could not deadlock.
+3. A slow handler (a model, a person) does not stall the reader, so the client's own replies,
+   progress and cancellations are not held up behind it, and a handler that sends its own request
+   and waits for the reply could not deadlock. There is no deadlock in this client even without the
+   worker: the reply is built and written locally, so nothing in the answer path waits for the
+   reader (the tour passes even if the reply is sent on the reader thread).
 4. An error response under the server's own id: `-32601` for an undeclared capability (see 4 above).
 
 </details>
