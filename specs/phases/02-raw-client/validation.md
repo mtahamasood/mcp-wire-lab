@@ -80,6 +80,8 @@ not yet completed is not cancellable) and was re-run: 8 of 8 killed, by
 
 ### Owner learning check (LP6)
 
+*Superseded by phase 8 (register row 2026-11-14, learning check superseded): the combined learning check in `audits/owner-review-pack.md` replaces this one. Kept for the record.*
+
 **Open by the owner's choice; it does not gate using the project** (register row 2026-10-21,
 learning check run by an agent, which softened the earlier "required before complete" rule;
 A36). Answers by the owner only; the agent adds a one-line verdict under each answer
@@ -133,8 +135,8 @@ fault.
    (the agent named the `- 1`). It also flagged, unconfirmed, that `cancel` ignores
    `Wire.abandon`'s return value; that is original design, not part of the fault.
 
-Friction the agent met (not yet dispositioned; changing the prompts is a spec change, so it
-waits for the owner): the failing e2e tests print walkthrough notes, which can leak hints in
+Friction the agent met (applied to the three prompts above, A36; register row 2026-10-21,
+learning check run by an agent): the failing e2e tests print walkthrough notes, which can leak hints in
 prompt 3; prompt 2's hint about the server's own ids has nothing to show in the tour trace
 (only the server tour has them) and does not say that about 13 hard-coded tests going red is
 expected; the 45-minute estimate omits the several minutes a second worktree needs to bootstrap.
