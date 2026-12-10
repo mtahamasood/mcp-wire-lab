@@ -454,6 +454,7 @@
    "new": "proc.kill()",
    "command": "python3 -m unittest tests.test_mutate",
    "note": "C164: a timeout kills the command but not its process group (a member that cleared its environment of the tag, as env -i does, lives on)",
+   "equivalent": "the command is started with start_new_session, so its process group is the first group of its own session, and a process that is in that group is in that session (setsid takes a process out of the group as well); kill_tagged kills every process of the session right after, whatever its environment, so the group kill and the leader's kill leave the same nothing alive; test_a_group_member_that_cleared_its_environment_dies_with_a_timeout passes with the mutant for that reason",
    "timeout": 60
   },
   {
