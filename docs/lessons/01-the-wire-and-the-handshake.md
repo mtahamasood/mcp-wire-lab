@@ -14,6 +14,8 @@ Setup, once: `scripts/bootstrap.sh` (see the README). Everything below runs from
 
 ## Predict
 
+Four words first. JSON-RPC is the message format MCP uses: one JSON object per message. A *frame* is one such line on the wire. A *request* has an `id` and gets a reply carrying the same `id`; a *notification* has no `id` and gets no reply. The fixture below does the handshake, asks for the tool list, and then sends a `ping` (a request that only asks "are you there?"). The *tap* is the lab's recorder that sits between client and server and writes every frame to a trace file.
+
 Before you run anything, write down on paper or in a scratch file:
 
 1. How many lines does the client send, and how many does the server send back?
