@@ -103,6 +103,8 @@ recordings: each exits 0, passes `tap.check --revision 2025-11-25`, and shows th
 followed by the three list requests, the `tools/list` answer holding the five gated tools. The
 stdio path is unchanged (the hook exists only on the HTTP transport).
 
+- Mutation run (phase 8 final pass, 2026-12-03 and 2026-12-11): 211 mutants of the claim code in `tap/http.py`, `client/http_wire.py` and `client/modern_http.py`, 194 killed, 17 signed equivalent, 0 survivors, after 66 survivors of the first run were killed by 63 new tests (rows C180-C191 of `specs/phases/08-final-pass/validation.md`); see `audits/mutation-final-pass.md` and `audits/mutants/phase-07.json`.
+
 ### Accepted limits
 
 - J rows, the learner walk (L15), the G6 clean-clone walk and lesson polish beyond the L1
