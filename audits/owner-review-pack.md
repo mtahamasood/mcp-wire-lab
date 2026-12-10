@@ -52,11 +52,8 @@ are read from those branches.
 | A48 | Stage A build: SDK tour race fixed by delaying a response one microtask in `clients/sdk/src/order.ts`; `gate.sh --list`; SIGINT-then-kill for the test tap. | | |
 | A49 | Stage B: the tap records `http-end` by client for an abandoned non-stream exchange too (extends phase 7 D1). Flagged for this sitting. | | |
 | A50 | Stage A flakes: where Streamable HTTP guarantees no order, the raw client waits for what it depends on; no test accepts both orders, the tap is unchanged. | | |
-| A51 (on branch, merging) | Cancel-step race: the cancelled call is `duration` 4, `steps` 2 in the raw and SDK tours, so the cancel has 2 s; frame counts unchanged. (Branch `phase-08-fix-fl5`.) | | |
-| A52 (on branch, merging) | Heavy runs go through `tools/heavy.py`, a stdlib queue in front of one `flock` per clone, with priority, status and `gate.sh` locking itself. (Branch `phase-08-heavy-lock`.) | | |
-
-Not sourced: A51 and A52 are read from their branches' first lines only; the full rows (reason,
-confidence, if wrong) are in `audits/autonomous-decisions.md` once those branches merge.
+| A51 (on branch, merging) | Cancel-step race: the cancelled `trigger-long-running-operation` call becomes `duration` 4, `steps` 2 in the raw and both SDK tours, so the cancel has 2 s before the tool ends; frame counts and walkthrough frame numbers unchanged, tours run about 3 s longer (HTTP 1.3 to 2.7 s). Medium confidence; changes what the tours teach about timing. Flagged for this sitting. (Branch `phase-08-fix-fl5`.) | | |
+| A52 (on branch, merging) | Heavy runs on the shared machine go through `tools/heavy.py`, a stdlib queue with priorities and a status view in front of one `flock` per clone; `scripts/gate.sh` runs G1-G3 unlocked, then re-locks itself and cleans up its `runs/` entries; `mutate.py` follows in a part B. High confidence; development tooling only. (Branch `phase-08-heavy-lock`.) | | |
 
 Overall comment on part 1:
 
@@ -81,7 +78,7 @@ teaches.
 | Row | Question | Evidence | Procedure | Pass | Verdict |
 | --- | --- | --- | --- | --- | --- |
 | J1 | Does the walkthrough make clear why the server may ask the client things, and what the client's declared capabilities decide? | `docs/walkthrough/03-server-initiated.md`, and `tap.show --explain` over a fresh `scripts/record.sh --client server-tour` run | Read every frame with its note; open two cited source locations and one cited spec section | The cited lines say what the walkthrough claims; you can say which declared capability allowed each server-initiated request | |
-| J2 | Does the capability matrix (`python3 -m client matrix`) teach the rule, not just show a table? | Lesson 03, the matrix output | Remove one capability, predict the matrix row, then run it | Your prediction was right, or the lesson text explains why not | |
+| J2 | Does the capability matrix (`python3 -m client matrix -- node vendor/servers/src/everything/dist/index.js stdio`) teach the rule, not just show a table? | Lesson 03, the matrix output | Run `python3 -m client matrix -- node vendor/servers/src/everything/dist/index.js stdio 2>/dev/null`, predict from lesson 03 what each capability set unlocks before reading the table | Your prediction was right, or the lesson text explains why not | |
 | J3 | Can you answer a sampling request by hand from the lesson alone? | Lesson 03's manual-mode section | Follow it in manual mode | You send a valid reply the server accepts, unaided | |
 
 ### Phase 4 (lesson 04, edge lab)
@@ -223,7 +220,7 @@ for the `initialize` request). Nothing else changes.
 2. Make the change and commit it yourself on that branch (it is evidence you authored it; do
    not merge it, do not let the agent commit it).
 3. Run the tests and `scripts/record.sh --client tour pack-change`, compare, and explain every
-   difference from your prediction, including any test that goes red and why.
+   difference from your prediction, including the result of the tests.
 
 Prediction (written before running):
 
