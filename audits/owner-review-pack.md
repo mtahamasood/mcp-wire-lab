@@ -1,0 +1,255 @@
+# Phase 8 owner review pack
+
+Draft, not yet reviewed (D17). One sitting of about 3 to 4 hours, split by lesson as you like.
+You write every answer, mark and score by hand. The agent never edits your words: it adds one
+line under an answer in the places marked `Agent verdict:`, after you have answered.
+
+Suggested split (about 3.5 hours):
+
+| Part | What | Time |
+|---|---|---|
+| 1 | Decisions A23 onward: accept or overrule | 25 min |
+| 2 | Lessons 01 to 07: follow each, fill its rubric (part 3), mark its J rows (part 2) | 7 x 15-20 min |
+| 3 | The combined learning check (part 4) | 60 min |
+
+Where a part says "mark", write `pass` or `fail` (decisions: `accept` or `overrule`) and your
+initials and date. A comment is welcome on any row; a fail or an overrule needs one.
+
+## 1. Decisions A23 onward
+
+Source: `audits/autonomous-decisions.md`. A1 to A22 are already approved (owner review section
+of that file). Overrule means: say what you want instead; the agent writes the register row.
+Rows A51 and A52 are on unmerged branches and merge before the sitting; the one-liners below
+are read from those branches.
+
+| Id | Decision, one line | Accept / overrule | Comment |
+|---|---|---|---|
+| A23 | Review profile: RP1 to RP7 live in `mission.md`; a C row that checks no claim code says `not claim code (RP3)`; unfixed minors go on the Accepted limits list. | | |
+| A24 | Lean profile: two spec files kept, review round at phase 2 only, phase 4 built beside phase 2, atlas moved to the final pass. | | |
+| A25 | Parallel work: only the atlas is added early (phase 3); the SDK client and early review are not. | | |
+| A26 | Atlas: `InputRequest` counted as a fifth direction source; a method in both unions reads "client to server and server to client". | | |
+| A27 | Phase 4 builder calls accepted (`--explain file#section`, `record.sh` exits 0 with a warning on a non-zero server exit, extra `ping` in `batch-array`, fault record fields). | | |
+| A28 | Phase 2 builder calls accepted (G12 explicit phase list, `tap.check` result-type derivation, manual mode sends `{` lines verbatim, cancelled-step wait). | | |
+| A29 | Phase 2 learning-check prompts: explain the cancelled call, change ids to 100 step 10, debug a planted fault; the fault kept out of the repo. | | |
+| A30 | Phase 2 review: fix all of P2-R1 to P2-R9 on `phase-02-fixes`; phase 3 merges first. | | |
+| A31 | Incident: G12's list was written `02 04`, so phase 4 was never checked; gate corrected to `02,04` and `check_claims.py` rejects a bad root. | | |
+| A32 | Phase 3 builder calls accepted (`int(default)` for float defaults, `:sample`, 50 ms debounce); one reversed: undeclared elicitation mode is `-32602`. | | |
+| A33 | Phases 2 and 3 closed and tagged `lesson-02`, `lesson-03`; `elicitation/create` with no capability also gets `-32602`. | | |
+| A34 | Learner-walk triage owner-approved: stalls and wrong findings fixed, nits fixed as notes; Predict answers blocks added to lessons 02 and 03. | | |
+| A35 | Phase 2 learning check run by a fresh agent on your instruction; recorded apart from your `Answers:`, does not close your check. | | |
+| A36 | You took all recommendations after A35: your learning check stays open and does not gate use; prompt wording fixes; evidence branch removed. | | |
+| A37 | README and help texts made self-explanatory (text only): Start here, tools table, trace legend, option descriptions. | | |
+| A38 | `-h` and `--help` added to `tap`, `tap.show`, `tap.check`, `client`, `record.sh`, in SDD order with 12 failing tests first. | | |
+| A39 | Newcomer walk of the README (lessons 01 to 04, about 25-30 min): N1 to N7 fixed, N8 to N10 accepted limits. | | |
+| A40 | Three stale texts fixed (phase 2 to 4 Accepted limits, phase 2 learning-check header); wording only. | | |
+| A41 | Phases 5 to 7 specs written by three parallel Opus agents in separate worktrees; heavy local work one job at a time. | | |
+| A42 | Batch approval calls: `sdk` citation root pinned by lockfile, `wire-lab-sdk` identity, discovery first with no fallback, bind address from `PORT`. | | |
+| A43 | Lean build of phases 5 to 7: tests for every C row and the gate on every merge kept; red-run evidence, mutation and review dropped. | | |
+| A44 | Phase 5 merged and closed (`lesson-05`); three builder departures accepted. | | |
+| A45 | Phase 6 merged and closed (`lesson-06`); large-write test bound widened, reader unchanged; `SdkClientTest` setup flake left open. | | |
+| A46 | Phase 7 merged and closed (`lesson-07`); SDK `server-tour` race fixed in the client, the SDK's missing `Mcp-Method` on cancel documented, not patched. | | |
+| A47 | Phase 8 spec calls: tests-first returns (LP7 off), phase 08 joins G12 only at close, CI artifact holds only `trace.jsonl` and `stderr.txt`, kept 7 days, on failure. | | |
+| A48 | Stage A build: SDK tour race fixed by delaying a response one microtask in `clients/sdk/src/order.ts`; `gate.sh --list`; SIGINT-then-kill for the test tap. | | |
+| A49 | Stage B: the tap records `http-end` by client for an abandoned non-stream exchange too (extends phase 7 D1). Flagged for this sitting. | | |
+| A50 | Stage A flakes: where Streamable HTTP guarantees no order, the raw client waits for what it depends on; no test accepts both orders, the tap is unchanged. | | |
+| A51 (on branch, merging) | Cancel-step race: the cancelled call is `duration` 4, `steps` 2 in the raw and SDK tours, so the cancel has 2 s; frame counts unchanged. (Branch `phase-08-fix-fl5`.) | | |
+| A52 (on branch, merging) | Heavy runs go through `tools/heavy.py`, a stdlib queue in front of one `flock` per clone, with priority, status and `gate.sh` locking itself. (Branch `phase-08-heavy-lock`.) | | |
+
+Not sourced: A51 and A52 are read from their branches' first lines only; the full rows (reason,
+confidence, if wrong) are in `audits/autonomous-decisions.md` once those branches merge.
+
+Overall comment on part 1:
+
+## 2. Judgement checks (J rows) for phases 2 to 7
+
+Same form as phase 1's J rows (`specs/phases/01-wire-tap/validation.md`): question, evidence,
+procedure, pass condition, verdict. At the closing step the agent copies each marked row into
+its phase's `validation.md`. Write `pass` or `fail`, your initials, the date, and a note.
+Frame-by-frame coverage of a walkthrough is checked by the C rows; these rows ask whether it
+teaches.
+
+### Phase 2 (lesson 02, raw client)
+
+| Row | Question | Evidence | Procedure | Pass | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| J1 | Does the walkthrough let you explain, for each frame the raw client sends, why it is sent and how its reply is matched? | `docs/walkthrough/02-raw-client-tour.md`, and `tap.show --explain` over a fresh `scripts/record.sh --client tour` run | Read every frame with its note; open at least two cited source locations in `client/` and one cited spec section | The cited lines say what the walkthrough claims; you can say, for each frame, how `client/wire.py` classifies and matches it | |
+| J2 | Can you follow the cancelled call (progress after cancel, no response) without help from outside the repo? | Lesson 02, the same fresh trace | Do the lesson's Predict, Run and Check yourself sections; note every stall or wrong guess | You reach the end unaided; every stall is fixed in the lesson or you accept it as a limit | |
+| J3 | Could you change the client (for example a request field) and predict what the trace will show? | `client/` source tour in lesson 02, a fresh trace | Pick one field in `client/session.py`, write the expected change, then read the trace | The reading of the source gave you a correct prediction, or the miss is traceable to unclear text | |
+
+### Phase 3 (lesson 03, server-initiated)
+
+| Row | Question | Evidence | Procedure | Pass | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| J1 | Does the walkthrough make clear why the server may ask the client things, and what the client's declared capabilities decide? | `docs/walkthrough/03-server-initiated.md`, and `tap.show --explain` over a fresh `scripts/record.sh --client server-tour` run | Read every frame with its note; open two cited source locations and one cited spec section | The cited lines say what the walkthrough claims; you can say which declared capability allowed each server-initiated request | |
+| J2 | Does the capability matrix (`python3 -m client matrix`) teach the rule, not just show a table? | Lesson 03, the matrix output | Remove one capability, predict the matrix row, then run it | Your prediction was right, or the lesson text explains why not | |
+| J3 | Can you answer a sampling request by hand from the lesson alone? | Lesson 03's manual-mode section | Follow it in manual mode | You send a valid reply the server accepts, unaided | |
+
+### Phase 4 (lesson 04, edge lab)
+
+| Row | Question | Evidence | Procedure | Pass | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| J1 | For each edge experiment, can you predict the server's reply from the spec before running it? | `docs/walkthrough/04-edge-lab.md`, lesson 04's Predict section, fresh recordings of the fixtures | Write your predictions first, then record and compare | You can say, for each, where the server follows the spec, where it is stricter or looser, and why | |
+| J2 | Do the walkthrough's spec citations support its claims about what the spec requires? | Cited spec sections for at least three experiments | Open each citation | Each cited section says what the walkthrough claims | |
+| J3 | Do the tap's fault mode (delay, drop) and the timeout and cancellation explanation make sense from one run? | Lesson 04's fault-mode section | Run its drop experiment and read the fault records | You can say what the tap did and what the client or server then did | |
+
+### Phase 5 (lesson 05, SDK client)
+
+| Row | Question | Evidence | Procedure | Pass | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| J1 | After the lesson, can you say which bytes the SDK chose for you? | `docs/walkthrough/05-sdk-client.md`, fresh raw and SDK tour traces, `python3 -m tap.diff` over them | Read the diff; explain each difference before reading the note | Each explained difference matches the walkthrough | |
+| J2 | Does the SDK source tour take you from `client.callTool` to the bytes on stdin, with citations that hold? | Lesson 05's source tour, the `sdk` citation root | Follow it; open at least three cited SDK locations | Each location says what the tour claims | |
+| J3 | Is the lesson usable by someone who has not written TypeScript? | Lesson 05, the setup steps | Follow the setup and the Run section | You get a trace without outside help, or each stall is fixed or accepted | |
+
+### Phase 6 (lesson 06, 2026-07-28 era)
+
+| Row | Question | Evidence | Procedure | Pass | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| J1 | Can you say what each 2025 message became in the new era (discovery, per-request envelope, input requests in results, subscriptions, tasks)? | `docs/walkthrough/06-era-2026.md`, a fresh `scripts/record.sh --client tour-2026` trace, the era diff | Read the walkthrough, then explain each change from the trace alone | Your account matches the walkthrough and the cited spec text | |
+| J2 | Does the Era choice section make clear what pins a connection's era? | Lesson 06's era-choice text, the cited source lines | Read it, then open the cited lines | The lines say what the text claims; you can state the rule in your own words | |
+| J3 | Does the tasks run (reduced) teach tasks as an extension without overclaiming? | Lesson 06's tasks section and its Accepted limits | Read both | The lesson says what is not shown; you can say what a task is and how it is polled | |
+| J4 | Does the SDK side of the era (`docs/walkthrough/06-sdk-2026.md`) explain the differences from the raw client honestly? | That walkthrough, a fresh SDK 2026 trace | Compare with the raw 2026 trace | Each difference is explained and the SDK gap it names is real | |
+
+### Phase 7 (lesson 07, Streamable HTTP)
+
+| Row | Question | Evidence | Procedure | Pass | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| J1 | Can you explain, from `tap.show` alone, what HTTP adds on top of the same messages (one POST per message, JSON or SSE reply, session id, GET stream, status codes)? | `docs/walkthrough/07-streamable-http.md`, a fresh `scripts/record.sh --http --client http-tour` trace | Read the trace before the notes, then compare | Your explanation matches the walkthrough and the cited spec text | |
+| J2 | Does the lesson make clear why a reply is sometimes a stream and why the server's own requests use a different exchange? | Lesson 07, the same trace | Do Predict, Run and Check yourself | You answer both without outside help | |
+| J3 | Does the walkthrough's account of how 2026-07-28 drops sessions and the GET stream hold against a recording? | The 2026 tour over HTTP, the era section of the walkthrough | Record it and compare | The recording shows what the walkthrough says | |
+| J4 | Is the new tap record (`http-end`, including A49's abandoned non-stream case) explained well enough to read a trace? | `tap.show` over an HTTP run, the walkthrough's record notes | Find an `http-end` record and say what it means | You can say who ended the exchange and why it matters | |
+
+Comment on part 2:
+
+## 3. Teaching rubric, lessons 01 to 07
+
+Follow each lesson as a learner (README, then the lesson). Scores: 1 = could not follow,
+3 = followed with effort, 5 = clear. "Did Predict work" means: did writing answers first make the
+run teach more than just reading would have.
+
+### Lesson 01: the wire and the handshake
+
+- Clarity (1-5):
+- Did Predict work (yes / partly / no, and why):
+- Where I stalled (step, command or sentence):
+- Score (1-5):
+- Comment:
+
+### Lesson 02: a client with no library
+
+- Clarity (1-5):
+- Did Predict work (yes / partly / no, and why):
+- Where I stalled (step, command or sentence):
+- Score (1-5):
+- Comment:
+
+### Lesson 03: when the server speaks first
+
+- Clarity (1-5):
+- Did Predict work (yes / partly / no, and why):
+- Where I stalled (step, command or sentence):
+- Score (1-5):
+- Comment:
+
+### Lesson 04: the edge lab
+
+- Clarity (1-5):
+- Did Predict work (yes / partly / no, and why):
+- Where I stalled (step, command or sentence):
+- Score (1-5):
+- Comment:
+
+### Lesson 05: what an SDK hides
+
+- Clarity (1-5):
+- Did Predict work (yes / partly / no, and why):
+- Where I stalled (step, command or sentence):
+- Score (1-5):
+- Comment:
+
+### Lesson 06: the same client, a new era
+
+- Clarity (1-5):
+- Did Predict work (yes / partly / no, and why):
+- Where I stalled (step, command or sentence):
+- Score (1-5):
+- Comment:
+
+### Lesson 07: the same messages over HTTP
+
+- Clarity (1-5):
+- Did Predict work (yes / partly / no, and why):
+- Where I stalled (step, command or sentence):
+- Score (1-5):
+- Comment:
+
+## 4. The combined learning check
+
+About 60 minutes. Only you write answers. The agent adds one line under each answer, after
+checking it against a fresh trace, and never edits your words. The agent also reveals the
+Debug fault and its answer afterwards, in this file.
+
+### 4.1 Explain (lessons 02 and 03)
+
+Record a fresh trace of each tour:
+
+```
+scripts/record.sh --client tour pack-explain-02
+scripts/record.sh --client server-tour pack-explain-03
+```
+
+Open each with `python3 -m tap.show <trace>` alone: no `--explain`, no walkthrough, no lesson
+open. Then answer, in your own words:
+
+1. From the lesson 02 trace: pick one request and say which frames belong to it, how its reply
+   is told apart from every other line, and what would happen if two requests shared an id.
+2. From the lesson 03 trace: pick one request the server sent to the client, say which declared
+   capability allowed it, how the client's reply was matched to it, and which frames were
+   notifications nobody asked for.
+3. One thing in either trace you could not explain from `tap.show` alone:
+
+Answer:
+
+Agent verdict (one line, agent only):
+
+### 4.2 Change (the client)
+
+The change, the same for everyone: in `client/session.py`, make the client offer the protocol
+version `2025-06-18` instead of `2025-11-25` in `initialize` (the `PROTOCOL_VERSION` value used
+for the `initialize` request). Nothing else changes.
+
+1. On a branch of your own (`git switch -c <your-name>-change`), before running anything, write
+   your prediction of the new tour trace: which frames change, which stay the same, what the
+   server answers to `initialize`, and whether the tour still completes. Give your reasons.
+2. Make the change and commit it yourself on that branch (it is evidence you authored it; do
+   not merge it, do not let the agent commit it).
+3. Run the tests and `scripts/record.sh --client tour pack-change`, compare, and explain every
+   difference from your prediction, including any test that goes red and why.
+
+Prediction (written before running):
+
+Result and explanation of each difference:
+
+Branch name and commit id:
+
+Agent verdict (one line, agent only):
+
+### 4.3 Debug (`learning-check-final`)
+
+The local branch `learning-check-final` holds one fault, and the agent tells you when it is
+ready. Check it out. Run the test suite (`python3 -m unittest discover -s tests -t .`) and
+record a fresh trace of a tour or fixture of your choice. Work from the test output and the
+trace only. Do not use `git diff` or `git log -p`, and skip any walkthrough note a failing test
+prints. Say what is wrong, what in the output and trace shows it, where in the code the cause
+is, and how you would fix it.
+
+Answer:
+
+Agent verdict (one line, agent only):
+
+Fault, model answer and verdict (the agent fills this in only after you have answered):
+
+## 5. Close
+
+- Total time spent:
+- Anything the pack asked that you could not answer, or that was unclear:
+- Signed: (initials, date)
