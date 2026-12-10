@@ -22,7 +22,7 @@ The section for phase 7 is filled by a later run, between its markers; its row i
 | 5 | `audits/mutants/phase-05.json` | 31 | 31 | 0 | 0 | 2026-11-14 |
 | 6 | `audits/mutants/phase-06.json` | 68 | 65 | 3 | 0 | 2026-11-14 |
 | 7 | `audits/mutants/phase-07.json` | (not yet run) | | | | |
-| 8 | `audits/mutants/phase-08.json` | 193 | 161 | 32 | 0 | 2026-12-03 |
+| 8 | `audits/mutants/phase-08.json` | 200 | 173 | 27 | 0 | 2026-12-03, 84 re-run 2026-12-11 |
 
 The first run of phase 5 gave 27 killed and 4 survivors; of phase 6, 53 killed and 15 survivors.
 The survivors were disposed as the sections below list, and each file was run again, in full, with
@@ -203,16 +203,22 @@ form of the sections above.
 ## Phase 8: `tools/mutate.py` and `clients/sdk/src/order.ts`
 
 <!-- BEGIN phase 8 -->
-Run on 2026-12-03 from branch `phase-08-mutants-08`:
-`python3 tools/mutate.py --root . audits/mutants/phase-08.json` with
-`vendor/` and `clients/sdk/node_modules` linked, Node 24.22.0: **193 mutants, 161 killed, 32
-equivalent, 0 survivors, 0 errors.** The 32 equivalent ones are signed in the file with the
+Run on 2026-12-03 from branch `phase-08-mutants-08` (tip before this report: the commit that holds
+the mutants file); 193 mutants then (161 killed, 32 equivalent, 0 survivors). The review of that run
+(`audits/final-pass-review.md`, P8-MU-2 to P8-MU-7) found five mutants of the new kill code signed
+equivalent wrongly and other gaps, and changed `tools/mutate.py`; the spec now has 200 mutants (the
+`p8-mutate-timeout-kill-late` line no longer exists; eight were added). The 84 mutants that the
+change can reach (the 83 `p8-mutate-*` and `p8-httpwire-version-reset`) were run again on 2026-12-11
+under the shared lock (`--only`), and their rows replace the earlier ones; the other rows are the
+verdicts of 2026-12-03. The first run's command: `python3 tools/mutate.py --root . audits/mutants/phase-08.json` with
+`vendor/` and `clients/sdk/node_modules` linked, Node 24.22.0: **200 mutants, 173 killed, 27
+equivalent, 0 survivors, 0 errors.** The 27 equivalent ones are signed in the file with the
 reason (the `equivalent` field, repeated in the table); each still ran, and none was killed by a test
 (one that is, would say so in its row). A mutant is run with the command of the code it changes:
 
 | Code | Mutants | Command |
 | --- | --- | --- |
-| `tools/mutate.py` | 76 | `python3 -m unittest tests.test_mutate` |
+| `tools/mutate.py` | 83 | `python3 -m unittest tests.test_mutate` |
 | `client/http_wire.py`, `client/wire.py` | 33 | `python3 -m unittest tests.test_client_http` (22 with only its `Era2026Test`, `HttpWireTest` and `HttpStreamTest`) |
 | `client/handlers.py`, `client/modern.py`, `client/server_tour.py` | 26 | `python3 -m unittest tests.test_client_handlers`, `tests.test_client_modern`, `tests.test_client_server_tour` (two mutants run the first and the last together) |
 | `clients/sdk/src/order.ts` | 17 | `node --test clients/sdk/test/order.test.ts` |
@@ -238,17 +244,17 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-mutate-count-zero-ok` | C6 | `tools/mutate.py` | a text that occurs several times is applied, not an error | killed | `tests/test_mutate.py::MutateTest::test_missing_or_ambiguous_text_is_an_error` |
 | `p8-mutate-count-many-ok` | C6 | `tools/mutate.py` | a text that occurs zero times is run unchanged, not an error | killed | `tests/test_mutate.py::MutateTest::test_missing_or_ambiguous_text_is_an_error` |
 | `p8-mutate-replace-first` | C6 | `tools/mutate.py` | only the first occurrence is replaced | equivalent | equivalent: the replacement runs only when the text occurs exactly once, so replacing the first occurrence and replacing all of them are the same edit |
-| `p8-mutate-real-tree` | C6 | `tools/mutate.py` | the mutant is written to the real tree, not the copy | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+12 more) |
-| `p8-mutate-run-cwd` | C6 | `tools/mutate.py` | the command runs in the caller's directory, not in the copy | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+19 more) |
-| `p8-mutate-no-restore` | C6 | `tools/mutate.py` | the file is not restored after the command | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+21 more) |
+| `p8-mutate-real-tree` | C6 | `tools/mutate.py` | the mutant is written to the real tree, not the copy | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+13 more) |
+| `p8-mutate-run-cwd` | C6 | `tools/mutate.py` | the command runs in the caller's directory, not in the copy | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_group_member_that_cleared_its_environment_dies_with_a_timeout` (new) (+23 more) |
+| `p8-mutate-no-restore` | C6 | `tools/mutate.py` | the file is not restored after the command | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+22 more) |
 | `p8-mutate-cmp-skipped` | C6 | `tools/mutate.py` | the byte comparison is never made | killed | `tests/test_mutate.py::MutateTest::test_a_restore_that_does_not_match_the_original_stops_the_run` (new) |
-| `p8-mutate-cmp-inverted` | C6 | `tools/mutate.py` | a restored file is reported as not restored | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+22 more) |
+| `p8-mutate-cmp-inverted` | C6 | `tools/mutate.py` | a restored file is reported as not restored | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+23 more) |
 | `p8-mutate-cmp-shallow` | C6 | `tools/mutate.py` | the comparison trusts size and mtime | equivalent | equivalent: shallow=True compares os.stat signatures first and falls back to the bytes when they differ; the restore has just rewritten the target, so its mtime differs from the original's and the bytes are compared anyway; only a rewrite with the same size in the same clock tick of the filesystem would be trusted, and that cannot happen after write_bytes |
 | `p8-mutate-mismatch-continues` | C6 | `tools/mutate.py` | a mismatch is printed and the run goes on | killed | `tests/test_mutate.py::MutateTest::test_a_restore_that_does_not_match_the_original_stops_the_run` (new) |
 | `p8-mutate-restore-silent` | C6 | `tools/mutate.py` | the restore is not reported | killed | `tests/test_mutate.py::MutateTest::test_restores_original_and_checks_with_cmp` |
 | `p8-mutate-root-runs-unchecked` | C6 | `tools/mutate.py` | an entry in the real runs/ does not stop the run | killed | `tests/test_mutate.py::MutateTest::test_refuses_when_runs_dir_has_leftovers` |
 | `p8-mutate-root-runs-wrong-dir` | C6 | `tools/mutate.py` | the leftover check looks at another folder | killed | `tests/test_mutate.py::MutateTest::test_refuses_when_runs_dir_has_leftovers` |
-| `p8-mutate-runs-not-emptied` | C6 | `tools/mutate.py` | the copy's runs/ is not emptied before a command | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+22 more) |
+| `p8-mutate-runs-not-emptied` | C6 | `tools/mutate.py` | the copy's runs/ is not emptied before a command | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+23 more) |
 | `p8-mutate-runs-not-recreated` | C6 | `tools/mutate.py` | the copy has no runs/ folder for a command to write in | killed | `tests/test_mutate.py::MutateTest::test_runs_is_empty_and_present_before_every_command` (new) |
 | `p8-mutate-runs-copy-guard` | C6 | `tools/mutate.py` | the check after emptying the copy's runs/ is off | equivalent | equivalent: the check follows rmtree and mkdir of the same folder, so it can find an entry only if another process writes there in between; the copy is private and no command runs then |
 | `p8-mutate-runs-copy-guard-setup` | C6 | `tools/mutate.py` | the check of runs/ right after the copy is made is off | equivalent | equivalent: the copy holds the root's tracked and untracked files; an entry in the root's runs/ stops the run before the copy is made (the check above it), and the copy does not get an entry the root lacks |
@@ -265,7 +271,7 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-mutate-count-killed` | C6 | `tools/mutate.py` | a timeout kill is not counted as killed | killed | `tests/test_mutate.py::MutateTest::test_timeout_is_reported_separately` |
 | `p8-mutate-count-equivalent` | C6 | `tools/mutate.py` | equivalent mutants are not counted | killed | `tests/test_mutate.py::MutateTest::test_command_gets_no_stdin_and_odd_output_does_not_stop_the_tool` (new), `tests/test_mutate.py::MutateTest::test_runs_is_empty_and_present_before_every_command` (new) (+1 more) |
 | `p8-mutate-error-row-runs` | C6 | `tools/mutate.py` | an ambiguous text is reported as a survivor | killed | `tests/test_mutate.py::MutateTest::test_missing_or_ambiguous_text_is_an_error` |
-| `p8-mutate-failing-tests-lost` | C6 | `tools/mutate.py` | the command's stderr, where unittest prints its failures, is dropped | killed | `tests/test_mutate.py::MutateTest::test_killed_row_names_failing_tests` |
+| `p8-mutate-failing-tests-lost` | C6 | `tools/mutate.py` | the command's stderr, where unittest prints its failures, is dropped | killed | `tests/test_mutate.py::MutateTest::test_a_command_that_ended_is_not_waited_for_while_a_child_holds_its_output` (new), `tests/test_mutate.py::MutateTest::test_killed_row_names_failing_tests` |
 | `p8-mutate-copy-no-untracked` | D8 | `tools/mutate.py` | a new file that git does not track yet is not copied | killed | `tests/test_mutate.py::MutateTest::test_copy_of_a_repository_holds_tracked_and_untracked_files_but_not_ignored_ones` (new) |
 | `p8-mutate-copy-no-tracked` | D8 | `tools/mutate.py` | a tracked file is not copied | killed | `tests/test_mutate.py::MutateTest::test_copy_of_a_repository_holds_tracked_and_untracked_files_but_not_ignored_ones` (new) |
 | `p8-mutate-copy-ignored` | D8 | `tools/mutate.py` | ignored files (run output, caches) are copied | killed | `tests/test_mutate.py::MutateTest::test_copy_of_a_repository_holds_tracked_and_untracked_files_but_not_ignored_ones` (new) |
@@ -283,16 +289,23 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-mutate-link-exact` | D8 | `tools/mutate.py` | a file named exactly as a linked path is copied | equivalent | equivalent: a linked path is a directory or a gitlink, for which make_copy's is_file test already skips the exact name |
 | `p8-mutate-link-missing-ok` | D8 | `tools/mutate.py` | a link to a path that does not exist is made without a word | killed | `tests/test_mutate.py::MutateTest::test_linked_paths_are_linked_not_copied_and_a_missing_one_is_refused` (new) |
 | `p8-mutate-link-relative` | D8 | `tools/mutate.py` | the link target is not resolved | equivalent | equivalent: main resolves --root before anything is copied, so root / x is already absolute and src.resolve() differs only if x is itself a symlink, which the link still follows |
-| `p8-mutate-env-bytecode` | D8 | `tools/mutate.py` | the command may write bytecode into the copy | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+12 more) |
+| `p8-mutate-env-bytecode` | D8 | `tools/mutate.py` | the command may write bytecode into the copy | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+11 more) |
 | `p8-mutate-env-dropped` | D8 | `tools/mutate.py` | the command runs with the caller's environment unchanged | killed | `tests/test_mutate.py::MutateTest::test_command_is_split_like_a_shell_and_runs_with_bytecode_off` (new) |
 | `p8-mutate-shlex` | D8 | `tools/mutate.py` | the command is split at every space, quotes and all | killed | `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new), `tests/test_mutate.py::MutateTest::test_a_folder_inside_a_repository_is_copied_whole_not_by_the_repositorys_list` (new) (+9 more) |
 | `p8-mutate-stdin` | D8 | `tools/mutate.py` | the command inherits the tool's stdin | killed | `tests/test_mutate.py::MutateTest::test_command_gets_no_stdin_and_odd_output_does_not_stop_the_tool` (new) |
 | `p8-mutate-decode-strict` | D8 | `tools/mutate.py` | output that is not UTF-8 stops the tool | killed | `tests/test_mutate.py::MutateTest::test_command_gets_no_stdin_and_odd_output_does_not_stop_the_tool` (new) |
-| `p8-mutate-no-new-session` | D8 | `tools/mutate.py` | the command does not get its own process group (the timeout's killpg then hits the tool's own group) | killed | `tests/test_mutate.py::MutateTest::test_a_timeout_kills_a_child_in_a_session_of_its_own` (new), `tests/test_mutate.py::MutateTest::test_timeout_flag_applies_when_a_mutant_has_none_and_kills_what_the_command_started` (new) (+1 more) |
-| `p8-mutate-kill-leader-only` | D8 | `tools/mutate.py` | a timeout kills the command but not what it started (P8-MU-1: signed after the tag kill) | equivalent | equivalent: since P8-MU-1 every process under the command's tag is killed right after, group or not (the next line's kill_tagged), so the group kill and the leader's kill leave the same nothing alive; a process that cleared its environment of the tag is the only difference and no test command does |
-| `p8-mutate-timeout-default` | D8 | `tools/mutate.py` | a mutant's own timeout is ignored | killed | `tests/test_mutate.py::MutateTest::test_timeout_is_reported_separately` |
+| `p8-mutate-no-new-session` | D8 | `tools/mutate.py` | the command does not get its own process group (the timeout's killpg then hits the tool's own group) | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_group_member_that_cleared_its_environment_dies_with_a_timeout` (new) (+4 more) |
+| `p8-mutate-kill-leader-only` | C164 | `tools/mutate.py` | a timeout kills the command but not its process group (a member that cleared its environment of the tag, as env -i does, lives on) | equivalent | equivalent: the command is started with start_new_session, so its process group is the first group of its own session, and a process that is in that group is in that session (setsid takes a process out of the group as well); kill_tagged kills every process of the session right after, whatever its environment, so the group kill and the leader's kill leave the same nothing alive; test_a_group_member_that_cleared_its_environment_dies_with_a_timeout passes with the mutant for that reason |
+| `p8-mutate-timeout-default` | D8 | `tools/mutate.py` | a mutant's own timeout is ignored | killed | `tests/test_mutate.py::KillTest::test_a_timeout_in_a_spec_must_be_a_positive_number` (new), `tests/test_mutate.py::MutateTest::test_timeout_is_reported_separately` |
 | `p8-mutate-timeout-flag` | D8 | `tools/mutate.py` | --timeout is ignored | killed | `tests/test_mutate.py::MutateTest::test_a_timeout_kills_a_child_in_a_session_of_its_own` (new), `tests/test_mutate.py::MutateTest::test_timeout_flag_applies_when_a_mutant_has_none_and_kills_what_the_command_started` (new) |
-| `p8-mutate-timeout-bool` | D8 | `tools/mutate.py` | a timeout given as text reaches float() | equivalent | equivalent: load_spec does not check a mutant's timeout and a string such as "1" then converts with float(); the only difference is a string that is not a number, which is a spec the author wrote wrong and which fails loudly (ValueError) either way |
+| `p8-mutate-timeout-bool` | D8 | `tools/mutate.py` | a timeout of true is accepted (and means 1 second) | killed | `tests/test_mutate.py::KillTest::test_a_timeout_in_a_spec_must_be_a_positive_number` (new) |
+| `p8-mutate-timeout-text` | D8 | `tools/mutate.py` | a timeout given as text is accepted and silently becomes the default | killed | `tests/test_mutate.py::KillTest::test_a_timeout_in_a_spec_must_be_a_positive_number` (new) |
+| `p8-mutate-timeout-zero` | D8 | `tools/mutate.py` | a timeout of 0 is accepted | killed | `tests/test_mutate.py::KillTest::test_a_timeout_in_a_spec_must_be_a_positive_number` (new) |
+| `p8-mutate-timeout-inf` | D8 | `tools/mutate.py` | an infinite (or NaN) timeout is accepted | killed | `tests/test_mutate.py::KillTest::test_a_timeout_in_a_spec_must_be_a_positive_number` (new) |
+| `p8-mutate-session-dropped` | C173 | `tools/mutate.py` | the command's session is not searched (a child that cleared the tag and left the group survives) | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new) |
+| `p8-mutate-session-skipped` | C173 | `tools/mutate.py` | a process is found by its tag only | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_process_is_found_by_its_session_without_the_tag` (new) |
+| `p8-mutate-session-field` | C173 | `tools/mutate.py` | the process group id is read as the session id | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new) |
+| `p8-mutate-session-gone-raises` | C173 | `tools/mutate.py` | a process that has gone since the listing stops the tool | killed | `tests/test_mutate.py::KillTest::test_the_session_of_a_process_is_read_from_proc_and_a_gone_one_has_none` (new) |
 | `p8-order-response-at-once` | C3 | `clients/sdk/src/order.ts` | a response is handed over at once (the pre-fix order) | killed | `clients/sdk/test/order.test.ts` |
 | `p8-order-inverted` | C3 | `clients/sdk/src/order.ts` | notifications are late and responses at once | killed | `clients/sdk/test/order.test.ts` |
 | `p8-order-all-late` | C3 | `clients/sdk/src/order.ts` | every message is one microtask late, notifications included (the SDK then adds its own) | killed | `clients/sdk/test/order.test.ts` |
@@ -347,7 +360,7 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-httpwire-status-never-reply` | C63 | `client/http_wire.py` | a reply body under an error status is never taken as the reply | killed | `tests/test_client_http.py::HttpWireTest::test_404_ends_the_session`, `tests/test_client_http.py::HttpWireTest::test_error_status_fails_the_request_at_once` |
 | `p8-httpwire-version-not-kept` | C64 | `client/http_wire.py` | the negotiated version is not remembered | killed | `tests/test_client_http.py::HttpWireTest::test_protocol_version_header_is_the_negotiated_one`, `tests/test_client_http.py::HttpWireTest::test_session_and_version_headers_after_initialize_only` |
 | `p8-httpwire-version-not-sent` | C64 | `client/http_wire.py` | no request after initialize carries the version header | killed | `tests/test_client_http.py::HttpWireTest::test_protocol_version_header_is_the_negotiated_one`, `tests/test_client_http.py::HttpWireTest::test_session_and_version_headers_after_initialize_only` |
-| `p8-httpwire-version-reset` | C64 | `client/http_wire.py` | a later reply to the init id sets the version again | equivalent | equivalent: the only response under the initialize id is the initialize reply, which is read once; a second copy of it would carry the same version |
+| `p8-httpwire-version-reset` | C64 | `client/http_wire.py` | a later reply to the init id sets the version again (manual mode can reuse the id) | killed | `tests/test_client_http.py::HttpWireTest::test_a_later_reply_under_the_initialize_id_does_not_change_the_version` (new) |
 | `p8-httpwire-get-accept-json` | C65 | `client/http_wire.py` | the GET stream asks for JSON | killed | `tests/test_client_http.py::HttpStreamTest::test_stream_opens_before_initialized` |
 | `p8-httpwire-get-accept-none` | C65 | `client/http_wire.py` | the GET stream sends no Accept header | killed | `tests/test_client_http.py::HttpStreamTest::test_stream_opens_before_initialized` |
 | `p8-close-delete-unbounded` | C140 | `clients/sdk/src/client.ts` | the wait for the DELETE has no bound | killed | `clients/sdk/test/close.test.ts` |
@@ -410,29 +423,29 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-httpwire-join-no-timeout` | C205 | `client/http_wire.py` | join waits for ever | killed | `tests/test_client_http.py::HttpStreamTest::test_join_gives_the_readers_the_timeout_in_all` (new) |
 | `p8-httpwire-receivers-not-added` | C205 | `client/http_wire.py` | a reader thread is not remembered | killed | `tests/test_client_http.py::HttpStreamTest::test_close_waits_for_the_receivers` |
 | `p8-httpwire-receivers-not-discarded` | C205 | `client/http_wire.py` | a finished reader thread is still remembered | equivalent | equivalent: a thread that has ended joins at once, so keeping it in the set only holds a reference until the wire is dropped; no outcome differs |
-| `p8-mutate-tag-not-in-env` | C173 | `tools/mutate.py` | the command is not given the tag, so nothing is found by it | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (new) (+2 more) |
-| `p8-mutate-timeout-kill-late` | C173 | `tools/mutate.py` | a child in a group of its own that holds the output pipe keeps the tool waiting after a timeout | killed | `tests/test_mutate.py::MutateTest::test_a_timeout_kills_a_child_in_a_session_of_its_own` (new) |
-| `p8-mutate-end-kill-dropped` | C173 | `tools/mutate.py` | a child left behind by a command that ended is not killed | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_timeout_kills_a_child_in_a_session_of_its_own` (new) |
-| `p8-mutate-kill-sigterm` | C173 | `tools/mutate.py` | a tagged process is asked to stop (SIGTERM), not killed; one that ignores it lives on | killed | `tests/test_mutate.py::MutateTest::test_a_timeout_kills_a_child_in_a_session_of_its_own` (new) |
+| `p8-mutate-tag-not-in-env` | C173 | `tools/mutate.py` | the command is not given the tag, so nothing is found by it | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_that_ended_is_not_waited_for_while_a_child_holds_its_output` (new) (+3 more) |
+| `p8-mutate-timeout-reap-dropped` | C164 | `tools/mutate.py` | a command killed on a timeout is not waited for (left a zombie) | killed | `tests/test_mutate.py::KillTest::test_a_timeout_reaps_the_command` (new) |
+| `p8-mutate-end-kill-dropped` | C173 | `tools/mutate.py` | a child left behind by a command that ended is not killed | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new) (+2 more) |
+| `p8-mutate-kill-sigterm` | C173 | `tools/mutate.py` | a tagged process is asked to stop (SIGTERM), not killed; one that ignores it lives on | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_that_ended_is_not_waited_for_while_a_child_holds_its_output` (new) (+1 more) |
 | `p8-mutate-tag-any-run` | C173 | `tools/mutate.py` | every process under any run's tag is killed, not this command's only | killed | (see note) |
 | `p8-mutate-tag-name` | C173 | `tools/mutate.py` | the tag is in another variable than the documented one | killed | `tests/test_mutate.py::MutateTest::test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (new), `tests/test_mutate.py::MutateTest::test_the_command_runs_under_a_tag_of_its_own` (new) |
 | `p8-mutate-tag-fixed` | C173 | `tools/mutate.py` | every command has the same tag | killed | `tests/test_mutate.py::MutateTest::test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (new), `tests/test_mutate.py::MutateTest::test_the_command_runs_under_a_tag_of_its_own` (new) |
-| `p8-mutate-proc-unreadable-raises` | C173 | `tools/mutate.py` | a process whose environment cannot be read (another user's, or gone) stops the tool | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+24 more) |
-| `p8-mutate-proc-non-pid-name` | C173 | `tools/mutate.py` | the entries of /proc that are not pids (self, meminfo) are not skipped | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+24 more) |
-| `p8-mutate-kill-nothing` | C173 | `tools/mutate.py` | the kill loop returns before it kills | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_timeout_kills_a_child_in_a_session_of_its_own` (new) |
+| `p8-mutate-proc-unreadable-raises` | C173 | `tools/mutate.py` | a process whose environment cannot be read (another user's, or gone) stops the tool | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_group_member_that_cleared_its_environment_dies_with_a_timeout` (new) (+29 more) |
+| `p8-mutate-proc-non-pid-name` | C173 | `tools/mutate.py` | the entries of /proc that are not pids (self, meminfo) are not skipped | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_group_member_that_cleared_its_environment_dies_with_a_timeout` (new) (+29 more) |
+| `p8-mutate-kill-nothing` | C173 | `tools/mutate.py` | the kill loop returns before it kills | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_the_kill_goes_on_until_a_scan_finds_none` (new) (+3 more) |
 | `p8-mutate-proc-own-pid` | C173 | `tools/mutate.py` | the tool's own pid is not skipped | equivalent | equivalent: the tool's own environment does not hold the tag (only the command is given it), so its own pid is never in the list |
-| `p8-mutate-kill-one-round` | C173 | `tools/mutate.py` | one round of kills, not until none is left | equivalent | equivalent: a process that has been sent SIGKILL cannot fork; a second round finds one only if the process forked between the scan and the kill, a race no test can force |
+| `p8-mutate-kill-one-round` | C173 | `tools/mutate.py` | one round of kills, not until none is left | killed | `tests/test_mutate.py::KillTest::test_the_kill_goes_on_until_a_scan_finds_none` (new) |
 | `p8-mutate-kill-no-pause` | C173 | `tools/mutate.py` | no pause between rounds | equivalent | equivalent: the pause only spaces the rounds of a loop that ends at the first empty scan; no outcome differs |
-| `p8-mutate-kill-gone-raises` | C173 | `tools/mutate.py` | a process that has ended since the scan stops the tool | equivalent | equivalent: the process ends between the scan and the kill only by a race (SIGKILL of a process that exits at that moment); no test can force it |
-| `p8-mutate-proc-listdir-raises` | C173 | `tools/mutate.py` | a system without /proc stops the tool | equivalent | equivalent: this machine has /proc (the tests skip otherwise); the line is for macOS, where only the process group is killed |
+| `p8-mutate-kill-gone-raises` | C173 | `tools/mutate.py` | a process that has ended since the scan stops the tool | killed | `tests/test_mutate.py::KillTest::test_a_process_that_has_gone_since_the_scan_does_not_stop_the_tool` (new), `tests/test_mutate.py::KillTest::test_the_kill_goes_on_until_a_scan_finds_none` (new) |
+| `p8-mutate-proc-listdir-raises` | C173 | `tools/mutate.py` | a system without /proc stops the tool | killed | `tests/test_mutate.py::KillTest::test_a_system_without_proc_has_no_tagged_pids` (new) |
 | `p8-mutate-tag-nested-dropped` | C173 | `tools/mutate.py` | a run inside another run drops the outer run's tag, so the outer cannot find what the inner started | killed | `tests/test_mutate.py::MutateTest::test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (new) |
-| `p8-mutate-tag-exact-only` | C173 | `tools/mutate.py` | a tag is found only when it is the whole value, not one of a nest of tags | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_timeout_kills_a_child_in_a_session_of_its_own` (new) |
+| `p8-mutate-tag-exact-only` | C173 | `tools/mutate.py` | a tag is found only when it is the whole value, not one of a nest of tags | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_that_ended_is_not_waited_for_while_a_child_holds_its_output` (new) (+1 more) |
 | `p8-mutate-tag-outer-ignored` | C173 | `tools/mutate.py` | the outer run's tag is not read | killed | `tests/test_mutate.py::MutateTest::test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (new) |
 
 ### Survivors of the runs before this one, and what became of them
 
 The mutants were widened in several partial runs (the file grew from the reviewers' candidates to
-193); each survivor of those got a test or a signed reason before the final run, which has none.
+200); each survivor of those got a test or a signed reason before the final run, which has none.
 
 | Mutants | Why they survived | Disposition |
 | --- | --- | --- |
@@ -440,7 +453,7 @@ The mutants were widened in several partial runs (the file grew from the reviewe
 | `p8-mutate-runs-not-recreated`, `p8-mutate-baseline-runs-not-emptied`, `p8-mutate-baseline-every-mutant` | no test left a recording in `runs/` or counted baselines | killed by new tests of C161 |
 | `p8-mutate-signal-not-killed`, `p8-mutate-equivalent-killed-unsaid` | no test had a command that dies of a signal, or a signed mutant that is killed | killed by new tests of C162 |
 | the ten `p8-mutate-copy-*` and `p8-mutate-link-*` mutants | the copy of a repository, a plain folder and a linked path had no test of their own | killed by new tests of C163 |
-| `p8-mutate-env-dropped`, `p8-mutate-shlex`, `p8-mutate-stdin`, `p8-mutate-decode-strict`, `p8-mutate-timeout-flag` | the command line, the environment, stdin, bad output and `--timeout` were exercised only by the happy path | killed by new tests of C164 (`p8-mutate-kill-leader-only` is signed equivalent since P8-MU-1, below) |
+| `p8-mutate-env-dropped`, `p8-mutate-shlex`, `p8-mutate-stdin`, `p8-mutate-decode-strict`, `p8-mutate-timeout-flag` | the command line, the environment, stdin, bad output and `--timeout` were exercised only by the happy path | killed by new tests of C164 (`p8-mutate-kill-leader-only` is signed equivalent, with the reason in its row) |
 | the `p8-order-*` mutants named in C165 | `order.ts` had only a Node test through the tours | killed by `clients/sdk/test/order.test.ts` (new, C165) |
 | `p8-handlers-respond-type`, `p8-handlers-respond-value`, `p8-handlers-params-or` | a malformed elicitation property killed the worker thread; a JSON `null` for `params` was not read as none | killed by new tests of C166 (P8-R3-1) |
 | `p8-modern-discover-data-whole` | no test had an object `data` in the `-32022` reply | killed by new test of C167 |
@@ -451,7 +464,7 @@ The mutants were widened in several partial runs (the file grew from the reviewe
 | `p8-httpwire-post-wait-unbounded`, `p8-httpwire-join-no-stream`, `p8-httpwire-join-timeout-each`, `p8-httpwire-join-no-timeout` | the bounds of the wait and of `join` (P8-FL-3, P8-FL-6) were not timed by a test | killed by new tests of C172 (`test_next_post_waits_no_longer_*`, `test_join_*`) |
 | `p8-handlers-*` hang mutants (4) | the suite hung instead of failing, so the run timed out | the test rig's `Rig.read` now gives up after 5 s (see Findings); killed by assertion |
 | `p8-httpwire-post-wait-notifications-only` | the one survivor of the first full run: no test sent a reply or a junk line and then a POST | killed by new `HttpWireTest::test_next_post_waits_for_a_reply_and_a_junk_line_too` (C174); also killed by `HttpModesTest::test_manual_reports_a_late_refusal_before_closing` |
-| `p8-mutate-tag-*`, `-kill-*`, `-proc-*`, `-timeout-kill-late`, `-end-kill-dropped` (the C173 mutants of the new kill code) | none survived the run of the C173 block; six are signed equivalent with their reason | see C173 |
+| `p8-mutate-tag-*`, `-kill-*`, `-proc-*`, `-timeout-reap-dropped`, `-session-*`, `-end-kill-dropped` (the C173 mutants of the new kill code) | none survived the run of the C173 block; two are signed equivalent with their reason (`p8-mutate-proc-own-pid`, `p8-mutate-kill-no-pause`), and the review's five wrongly signed ones are killed or re-signed with a reason that holds (P8-MU-2) | see C173 |
 
 ### Findings
 
@@ -459,8 +472,25 @@ The mutants were widened in several partial runs (the file grew from the reviewe
 - **P8-MU-1** (`tools/mutate.py`, fixed): a child in a session of its own outlived a timeout and
   held the pipe; a mutated suite left children behind. Found by the first red run of the
   `p8-mutate-*` block (stray `sleep` processes). Fixed by an environment tag found through
-  `/proc`; see `audits/final-pass-review.md`, section 4. The new kill code has 18 mutants of its own
-  (C173).
+  `/proc`; see `audits/final-pass-review.md`, section 4. The new kill code has 21 mutants of its own
+  (C173), and the review of that run (P8-MU-2 to P8-MU-7) added tests, the session kill and the
+  output file (below).
+- **P8-MU-2** (review F1, fixed): five mutants were signed equivalent with reasons that did not hold.
+  `p8-mutate-kill-one-round`, `-kill-gone-raises`, `-proc-listdir-raises` and `-timeout-bool` are
+  killed by the new `KillTest` tests (the first three by patching `tagged_pids` and `os.listdir`; the
+  last by `load_spec` refusing a bad `timeout`, C175). `p8-mutate-kill-leader-only` was a real
+  survivor while the output was a pipe; with the session kill and the output file it is equivalent
+  with a reason that holds (its row), and is signed so. Two more were signed with care and stay
+  equivalent: `-kill-no-pause` and `-proc-own-pid`.
+- **P8-MU-3 and P8-MU-4** (review F2, F3, fixed): a command that cleared its environment of the tag
+  (`env -i`) but stayed in the command's session is now killed through its session; a command that
+  ended no longer waits for a timeout while a child holds its output. The limit (a descendant that
+  clears the tag and calls `setsid`) is in C173.
+- **P8-MU-5** (review F4, fixed): `p8-httpwire-version-reset` was signed equivalent; a later reply
+  under the `initialize` id could change the version, and a test now pins that (killed).
+- **P8-MU-6** (open: the stream test's error under load was not reproduced) and **P8-MU-7** (accepted:
+  a pid reused between the scan and the kill; a daemon a command starts on demand is killed after
+  it): see `audits/final-pass-review.md`.
 - The nested-run tag: the first version of the fix replaced the outer run's tag with the inner
   one, so a mutated `tests.test_mutate` (which runs the tool) leaked its `sleep` children past the
   outer run's timeout. The variable now holds `outer:inner`; `p8-mutate-tag-nested-dropped`,
