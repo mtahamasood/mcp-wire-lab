@@ -165,18 +165,21 @@ class ProvenanceTest(unittest.TestCase):
             self.assertIn("D18", errors[0])
 
 
-if __name__ == "__main__":
-    unittest.main()
+def _result_section(text: str) -> str:
+    head = text.find("## Result")
+    if head < 0:
+        return ""
+    nxt = re.search(r"^## ", text[head + 1 :], re.MULTILINE)
+    return text[head : head + 1 + nxt.start()] if nxt else text[head:]
 
 
-def _closed_phase_files(root: Path) -> list[Path]:
-    """validation.md of every phase whose Result says Status: closed."""
-    found = []
+def _closed_phases(root: Path) -> dict[str, str]:
+    """Phase directory name -> Result section, for each phase G1's own parser reads as closed."""
+    found = {}
     for path in sorted((root / "specs" / "phases").glob("*/validation.md")):
-        text = path.read_text(encoding="utf-8")
-        result = text.partition("\n## Result")[2]
-        if re.search(r"^[-\s]*Status: closed\b", result, re.MULTILINE):
-            found.append(path)
+        result = _result_section(path.read_text(encoding="utf-8"))
+        if check_provenance.STATUS.findall(result) == ["closed"]:
+            found[path.parent.name] = result
     return found
 
 
@@ -185,14 +188,18 @@ class RecordsSweepTest(unittest.TestCase):
     checks of phases 2-7 say they are superseded by phase 8."""
 
     def test_closed_results_have_no_placeholders(self) -> None:
-        closed = _closed_phase_files(ROOT)
-        self.assertGreaterEqual(len(closed), 6, "phases 2-7 are closed")
+        closed = _closed_phases(ROOT)
+        for number in range(1, 8):
+            self.assertTrue(
+                any(name.startswith(f"{number:02d}-") for name in closed),
+                f"phase {number:02d} is not read as closed",
+            )
         bad = []
-        for path in closed:
-            result = path.read_text(encoding="utf-8").partition("\n## Result")[2]
+        for name, result in closed.items():
+            flat = " ".join(result.lower().split())
             for phrase in ("to be filled", "not yet dispositioned"):
-                if phrase in result.lower():
-                    bad.append(f"{path.parent.name}: {phrase}")
+                if phrase in flat:
+                    bad.append(f"{name}: {phrase}")
         self.assertEqual(bad, [])
 
     def test_owner_learning_checks_marked_superseded(self) -> None:
@@ -210,6 +217,10 @@ class RecordsSweepTest(unittest.TestCase):
             if not checks:
                 bad.append(f"{path.parent.name}: no Owner learning check section")
             for section in checks:
-                if "superseded by phase 8" not in section.lower():
+                if "superseded by phase 8" not in " ".join(section.lower().split()):
                     bad.append(f"{path.parent.name}: not marked superseded")
         self.assertEqual(bad, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

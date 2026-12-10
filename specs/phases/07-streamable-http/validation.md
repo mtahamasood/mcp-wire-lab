@@ -66,7 +66,8 @@ dropped names a check that does not exist, or if run output is tracked.
 Status: closed
 
 Parts A, B1 and E built on 2026-10-22 (rows C1-C21 and C28 have their checks; B2, C and D were
-built later the same day, below: C22-C27). Measured on seven fresh recordings of the HTTP tour: 73 records, 19 frames,
+built later the same day, below: C22-C27; wording corrected under register row 2026-11-14,
+phase 8 final pass, D14). Measured on seven fresh recordings of the HTTP tour: 73 records, 19 frames,
 11 HTTP exchanges (seven `200`, four `202`), five event streams ended by the server and one by the
 client, identical in anchors and counts on every run.
 
