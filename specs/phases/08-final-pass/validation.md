@@ -139,10 +139,16 @@ it is outside the count.
   microtask late; both eras and both transports), not the plan's suspect. Test: C3,
   `clients/sdk/test/order.test.ts`, recorded red before the fix in the commit message of
   `9f88c27`. Walkthrough 05 gained a "Dispatch order" note. The wrapper is register row A48 (1).
-  *Open:* the 20 consecutive `sdk-tour` recordings under the same load with 0 failures, and
-  whether the `SdkClientTest` setup flake (A45) appeared, are not recorded in any committed
-  file or commit message. The three CI runs passed, but that is not the stress evidence D4 asks
-  for. The 20-recording run has to be made and entered here before phase 8 closes.
+  Stress evidence, measured 2026-12-11 on `b925d04` (`main`, which holds the fix) with node
+  24.22.0, under four busy processes (`python3 -c 'while True: pass'`, four times, on a 4-CPU
+  machine; `stress` is not installed), kept running for the whole measurement: 20 consecutive
+  `scripts/record.sh --client sdk-tour` recordings, 20 passed and 0 failed; then 20 consecutive
+  `sdk-tour-2026` recordings (the other recording the measurement implicated), 20 passed and 0
+  failed. The 1-minute load average rose from 1.1 to 3.9 during the first 20 and stayed between
+  3.9 and 5.3 after. The `SdkClientTest` setup flake (A45) did not appear: the class
+  (`python3 -m unittest tests.test_e2e.SdkClientTest`, whose `setUpClass` records four tours)
+  was then run 10 times under the same load, 10 passed. The flake is closed by this result
+  (D14); A45 and A46 are corrected to say so.
 - D3, D5, D6 failing runs: C1 red before each part (`9bda78c`), C2 and C4 red against the old
   `ci.yml` and `gate.sh` (`bf04eab`), the new leak test red before the fix (`e211e4f`); C5's
   failing run is made by planting the leak, since `record.sh --http` did not leak (A48 (4)).
@@ -165,8 +171,10 @@ later; learning check marked superseded and no longer names a missing branch). P
 line already pointed to `audits/mutation-final-pass.md`. Tip commit of `learning-check-02-fault`:
 `7f2c697dedd638c9abb39a0747f2fed4b9325f03`, one commit on `main`'s `2eb7a00`, one line changed
 (`client/session.py`, `Session.cancel`: `requestId` is `pending.id - 1`), which is the only fault
-phase 2's validation file describes. The `SdkClientTest` flake closure and the closing register
-row are written at Stage E's close.
+phase 2's validation file describes. The `SdkClientTest` flake of A45 and A46 is closed by D4's
+result (Stage A, above): the A45 and A46 rows in `audits/autonomous-decisions.md` are corrected in
+place, wording only, under register row 2026-11-14 (phase 8 final pass). The closing register row
+is written at Stage E's close.
 
 ### Accepted limits
 
