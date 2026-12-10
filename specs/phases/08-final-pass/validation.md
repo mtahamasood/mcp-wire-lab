@@ -155,6 +155,19 @@ it is outside the count.
   causes are read and fixed, outside this Stage's count. The first was a test-helper race
   (`d798084`); the second was lesson 07 block 11 in G9 (P8-FL-4, `fcb87df`; C204).
 
+### Stage E — records sweep (D14)
+
+Closed records corrected in place, wording only, under register row 2026-11-14 (phase 8 final
+pass; learning check superseded) and register row 2026-10-21 (learning check run by an agent):
+phase 2 (friction note says applied; learning check marked superseded), phase 3, 4, 5 and 6
+(learning check marked superseded), phase 7 (Result's first paragraph says B2, C and D were built
+later; learning check marked superseded and no longer names a missing branch). Phase 6's mutation
+line already pointed to `audits/mutation-final-pass.md`. Tip commit of `learning-check-02-fault`:
+`7f2c697dedd638c9abb39a0747f2fed4b9325f03`, one commit on `main`'s `2eb7a00`, one line changed
+(`client/session.py`, `Session.cancel`: `requestId` is `pending.id - 1`), which is the only fault
+phase 2's validation file describes. The `SdkClientTest` flake closure and the closing register
+row are written at Stage E's close.
+
 ### Accepted limits
 
 - A failed CI run's artifact (each run folder's `trace.jsonl` and `stderr.txt`) is downloadable
