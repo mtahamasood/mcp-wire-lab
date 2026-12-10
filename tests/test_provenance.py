@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -166,3 +167,49 @@ class ProvenanceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _closed_phase_files(root: Path) -> list[Path]:
+    """validation.md of every phase whose Result says Status: closed."""
+    found = []
+    for path in sorted((root / "specs" / "phases").glob("*/validation.md")):
+        text = path.read_text(encoding="utf-8")
+        result = text.partition("\n## Result")[2]
+        if re.search(r"^[-\s]*Status: closed\b", result, re.MULTILINE):
+            found.append(path)
+    return found
+
+
+class RecordsSweepTest(unittest.TestCase):
+    """C16 (phase 8 D14): the closed records hold no placeholder, and the owner learning
+    checks of phases 2-7 say they are superseded by phase 8."""
+
+    def test_closed_results_have_no_placeholders(self) -> None:
+        closed = _closed_phase_files(ROOT)
+        self.assertGreaterEqual(len(closed), 6, "phases 2-7 are closed")
+        bad = []
+        for path in closed:
+            result = path.read_text(encoding="utf-8").partition("\n## Result")[2]
+            for phrase in ("to be filled", "not yet dispositioned"):
+                if phrase in result.lower():
+                    bad.append(f"{path.parent.name}: {phrase}")
+        self.assertEqual(bad, [])
+
+    def test_owner_learning_checks_marked_superseded(self) -> None:
+        paths = [
+            ROOT / "specs" / "phases" / d / "validation.md"
+            for d in sorted(p.name for p in (ROOT / "specs" / "phases").iterdir())
+            if re.match(r"0[2-7]-", d)
+        ]
+        self.assertEqual(len(paths), 6)
+        bad = []
+        for path in paths:
+            text = path.read_text(encoding="utf-8")
+            sections = re.split(r"^#{2,3} ", text, flags=re.MULTILINE)
+            checks = [s for s in sections if s.startswith("Owner learning check")]
+            if not checks:
+                bad.append(f"{path.parent.name}: no Owner learning check section")
+            for section in checks:
+                if "superseded by phase 8" not in section.lower():
+                    bad.append(f"{path.parent.name}: not marked superseded")
+        self.assertEqual(bad, [])
