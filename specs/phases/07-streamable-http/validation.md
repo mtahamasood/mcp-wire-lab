@@ -65,8 +65,9 @@ dropped names a check that does not exist, or if run output is tracked.
 
 Status: closed
 
-Parts A, B1 and E built on 2026-10-22 (rows C1-C21 and C28 have their checks; B2, C and D not
-built: C22-C27). Measured on seven fresh recordings of the HTTP tour: 73 records, 19 frames,
+Parts A, B1 and E built on 2026-10-22 (rows C1-C21 and C28 have their checks; B2, C and D were
+built later the same day, below: C22-C27; wording corrected under register row 2026-11-14,
+phase 8 final pass, D14). Measured on seven fresh recordings of the HTTP tour: 73 records, 19 frames,
 11 HTTP exchanges (seven `200`, four `202`), five event streams ended by the server and one by the
 client, identical in anchors and counts on every run.
 
@@ -133,6 +134,8 @@ stdio path is unchanged (the hook exists only on the HTTP transport).
 
 ### Owner learning check (LP6)
 
+*Superseded by phase 8 (register row 2026-11-14, learning check superseded): the combined learning check in `audits/owner-review-pack.md` replaces this one. Kept for the record.*
+
 Optional (register row 2026-10-21, learning check). Answers by the owner only; the agent adds
 a one-line verdict under each after checking it against a fresh trace.
 
@@ -147,9 +150,8 @@ a one-line verdict under each after checking it against a fresh trace.
    `roots/list` sync comes about 350 ms after `initialized`). Then run the tests and the tour,
    compare, and explain every difference from your prediction. Commit the change yourself on
    that branch; do not merge it.
-3. *Debug.* The local branch `learning-check-07-fault` has one planted fault in
-   `client/http_wire.py`. From the test output and a fresh trace only (no `git diff`, no
-   `git log -p`), say what is wrong on the wire, which function causes it, and the fix. The
-   agent reveals the fault after you answer.
+3. *Debug.* No fault branch was ever made for this phase (the branch this item once named does
+   not exist; wording corrected under register row 2026-11-14, learning check superseded). The
+   combined check's debug item, on `learning-check-final`, replaces it.
 
 Answers:
