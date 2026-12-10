@@ -18,8 +18,9 @@ Lesson 01 comes first: this one assumes you know what `initialize` is.
 
 Before you run anything, write down:
 
-1. The tour sends 17 requests. Which of them will the server answer, and which one will never get
-   an answer? Why?
+1. The tour sends 17 requests, and it cancels one of them partway (a client can tell the server
+   to drop a request it no longer wants). Which request does it cancel, and does the server
+   still send a reply for it? (The spec says only that the server *should* not.)
 2. Which messages will the server send that the client did not ask for?
 3. The client numbers its requests from 0. The server can also send requests, and numbers its
    own from 0. If both are in flight at once, how can the client tell a reply from a request?
