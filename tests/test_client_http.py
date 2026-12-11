@@ -771,23 +771,62 @@ class HttpStreamTest(Case):
             "run", lambda w: w.open_stream(), lambda w: w.wait_stream_end(5), wire)
         self.assertEqual(raised, [])
 
+    def _watch_carriers(self, wire: HttpWire) -> list[Carrier]:
+        """Every carrier `_send` makes for `wire`, in order (the test inspects them afterwards)."""
+        made: list[Carrier] = []
+        real_send = wire._send
+
+        def send(*args: Any, **kwargs: Any) -> Carrier:
+            carrier = real_send(*args, **kwargs)
+            made.append(carrier)
+            return carrier
+
+        wire._send = send  # type: ignore[method-assign]
+        return made
+
+    def _assert_not_left_open(self, wire: HttpWire, made: list[Carrier]) -> None:
+        """D17-1: a connection whose reader never started is closed and not registered."""
+        self.assertEqual(len(made), 1)
+        self.assertTrue(made[0].closed)
+        self.assertIsNone(made[0].conn.sock, "the connection object was left open")
+        with wire._lock:
+            self.assertEqual(wire._carriers, set())
+            self.assertEqual(wire._by_request, {})
+
     def test_join_after_a_reader_failed_to_start(self) -> None:
         # C222: a reader whose thread cannot be started is not left registered for `join`.
+        # C227 (D17-1): nor is its connection left open.
         fake = self.serve(standard)
         wire, _ = self.wire(fake)
+        made = self._watch_carriers(wire)
         with self._start_raises("_receive"), self.assertRaises(RuntimeError):
             wire.notify("notifications/x")
         wire.join(1)
+        self._assert_not_left_open(wire, made)
+
+    def test_a_request_whose_reader_failed_to_start_is_not_left_registered(self) -> None:
+        # C227 (D17-1): the same for a request, which is also in `_by_request` (and
+        # `_init_key` for `initialize`).
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        made = self._watch_carriers(wire)
+        with self._start_raises("_receive"), self.assertRaises(RuntimeError):
+            wire.request("ping", timeout=1)
+        wire.join(1)
+        self._assert_not_left_open(wire, made)
 
     def test_join_after_the_stream_thread_failed_to_start(self) -> None:
         # C222: the same for the GET stream's thread.
+        # C227 (D17-1): nor is its connection left open.
         fake = self.serve(standard)
         wire, _ = self.wire(fake)
         wire.session_id = SESSION
+        made = self._watch_carriers(wire)
         with self._start_raises("run"), self.assertRaises(RuntimeError):
             wire.open_stream()
         wire.join(1)
         wire.wait_stream_end(1)
+        self._assert_not_left_open(wire, made)
 
     def test_unanswered_delete_is_bounded(self) -> None:
         """P8-R7-5: a DELETE the server never answers ends `close` after the grace, not never."""

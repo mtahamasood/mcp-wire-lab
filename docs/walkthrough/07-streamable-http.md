@@ -25,7 +25,10 @@ message is `<direction>.<method or response>.<id or occurrence>`, a tap record i
   (`accept`, `content-type`, `last-event-id` and every `mcp-*`).
 - `sse-event`: an event-stream event with **no data**, which is how the server primes a stream.
   An event *with* data is not a `tap` record: it is an ordinary `s2c` frame, one message per event.
-- `http-end`: the end of an event stream, and who ended it (`server`, `client`).
+- `http-end`: the end of an event stream, and who ended it (`server`, `client`). A client that
+  hangs up on an exchange that is not a stream (before the response head, or while a JSON body
+  is still coming) also gets one, `by client`; no tour does that, so none of the notes below
+  shows it.
 
 A frame's `raw` is the body or the event's data, not the socket's bytes: chunk framing and the
 `data: ` prefixes are not recorded (the tap's spec lists what it leaves out).

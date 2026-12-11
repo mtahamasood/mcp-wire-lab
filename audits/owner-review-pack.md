@@ -1,6 +1,6 @@
 # Phase 8 owner review pack
 
-Draft, not yet reviewed (D17). One sitting of about 3 to 4 hours, split by lesson as you like.
+Reviewed before the sitting (D17: `audits/final-pass-pack-review.md`, findings fixed). One sitting of about 3 to 4 hours, split by lesson as you like.
 You write every answer, mark and score by hand. The agent never edits your words: it adds one
 line under an answer in the places marked `Agent verdict:`, after you have answered.
 
@@ -18,7 +18,7 @@ initials and date. A comment is welcome on any row; a fail or an overrule needs 
 
 ## 1. Decisions A23 onward
 
-Source: `audits/autonomous-decisions.md`. A1 to A22 are already approved (owner review section
+Source: `audits/autonomous-decisions.md`. A1 to A22 are settled (A2 to A22 approved, A1 needs no review; owner review section
 of that file). Overrule means: say what you want instead; the agent writes the register row.
 All rows below are on `main`; each one-liner is read from its row in that file, where the reason,
 confidence, risk and way back are in full. The records sweep of 2026-12-11 (register row, phase 8
@@ -53,7 +53,7 @@ A row, so it has no place to accept here. A45 and A46 below were among the rows 
 | A46 | Phase 7 merged and closed (`lesson-07`); SDK `server-tour` race fixed in the client, the SDK's missing `Mcp-Method` on cancel documented, not patched; the `SdkClientTest` flake is closed by D4 as in A45. | | |
 | A47 | Phase 8 spec calls: tests-first returns (LP7 off), phase 08 joins G12 only at close, new mechanical checks make Stages C and E binary, learner walkers on Sonnet, CI artifact holds only `trace.jsonl` and `stderr.txt`, kept 7 days, on failure. | | |
 | A48 | Stage A build: SDK tour race fixed by delaying a response one microtask in `clients/sdk/src/order.ts`; `gate.sh --list`; SIGINT-then-kill for the test tap. | | |
-| A49 | Stage B: the tap records `http-end` by client for an abandoned non-stream exchange too (extends phase 7 D1). Flagged for this sitting. | | |
+| A49 | Stage B: the tap records `http-end` by client for an abandoned non-stream exchange too (extends phase 7 D1). Flagged for this sitting. No tour or lesson produces such an exchange, so there is no trace to read; the evidence is the test `tests/test_tap_http.py::ClientHangUpTest::test_client_gone_during_a_json_body_closes_upstream`, whose trace holds `http-request`, `c2s`, `http-response`, a cut-off `s2c` body marked `partial`, and `http-end` by `client`. | | |
 | A50 | Stage A flakes: where Streamable HTTP guarantees no order, the raw client waits for what it depends on; no test accepts both orders, the tap is unchanged. | | |
 | A51 | Cancel-step race (P8-FL-5): the cancelled `trigger-long-running-operation` call becomes `duration` 4, `steps` 2 in the raw tour (the 2026 tour inherits it) and both SDK tours, so the cancel has 2 s before the tool ends; frame counts (41, 74, 77) and walkthrough frame numbers unchanged, stdio tours about 3 s longer, the HTTP tours 1.3 to 2.7 s; no tour accepts a late reply. Medium confidence; changes what the tours teach about timing (a 4 s call). Flagged for this sitting. | | |
 | A52 | Heavy runs on the shared machine (P8-OPS-1 to P8-OPS-4): `tools/heavy.py`, a stdlib queue with priorities and a status view in front of one `flock` per clone (shared by every worktree); `scripts/gate.sh` runs G1-G3 unlocked, then re-locks itself and cleans up the `runs/` entries it made; `tools/mutate.py` (part B) makes its setup checks first, then re-runs itself under `heavy.py`, with `--check` for the checks alone. Departs from phase 8 D8's wording: a mutant whose text is missing or ambiguous refuses the whole run with exit 2 before anything is queued, not one error row and exit 1. High confidence; development tooling only. | | |
@@ -117,7 +117,7 @@ teaches.
 | J1 | Can you explain, from `tap.show` alone, what HTTP adds on top of the same messages (one POST per message, JSON or SSE reply, session id, GET stream, status codes)? | `docs/walkthrough/07-streamable-http.md`, a fresh `scripts/record.sh --http --client http-tour` trace | Read the trace before the notes, then compare | Your explanation matches the walkthrough and the cited spec text | |
 | J2 | Does the lesson make clear why a reply is sometimes a stream and why the server's own requests use a different exchange? | Lesson 07, the same trace | Do Predict, Run and Check yourself | You answer both without outside help | |
 | J3 | Does the walkthrough's account of how 2026-07-28 drops sessions and the GET stream hold against a recording? | The 2026 tour over HTTP, the era section of the walkthrough | Record it and compare | The recording shows what the walkthrough says | |
-| J4 | Is the new tap record (`http-end`, including A49's abandoned non-stream case) explained well enough to read a trace? | `tap.show` over an HTTP run, the walkthrough's record notes | Find an `http-end` record and say what it means | You can say who ended the exchange and why it matters | |
+| J4 | Is the new tap record (`http-end`) explained well enough to read a trace? | `tap.show` over a fresh `scripts/record.sh --http --client http-tour` trace, the walkthrough's record list and its `tap.http-end.<n>` notes | Find the `http-end` records, say what each means, and which one is `by client` | You can say who ended each stream and why it matters; the walkthrough's list says what the record is | |
 
 Comment on part 2:
 
@@ -223,7 +223,7 @@ for the `initialize` request). Nothing else changes.
    server answers to `initialize`, and whether the tour still completes. Give your reasons.
 2. Make the change and commit it yourself on that branch (it is evidence you authored it; do
    not merge it, do not let the agent commit it).
-3. Run the tests and `scripts/record.sh --client tour pack-change`, compare, and explain every
+3. Run the tests (`python3 -m unittest discover -s tests -t .`, the same command 4.3 uses) and `scripts/record.sh --client tour pack-change`, compare, and explain every
    difference from your prediction, including the result of the tests.
 
 Prediction (written before running):
@@ -237,8 +237,12 @@ Agent verdict (one line, agent only):
 ### 4.3 Debug (`learning-check-final`)
 
 The local branch `learning-check-final` holds one fault, and the agent tells you when it is
-ready. Check it out. Run the test suite (`python3 -m unittest discover -s tests -t .`) and
-record a fresh trace of a tour or fixture of your choice. Work from the test output and the
+ready. Work in your main checkout (the one that has `vendor/` and `clients/sdk/node_modules`
+built, as for the lessons); no other worktree holds the branch. Check it out with
+`git switch learning-check-final`, run the test suite with
+`python3 -m unittest discover -s tests -t .`, and record a fresh trace of a tour or fixture of
+your choice, for example `scripts/record.sh --client tour pack-debug`. When you have answered,
+`git switch main` takes you back. Work from the test output and the
 trace only. Do not use `git diff` or `git log -p`, and skip any walkthrough note a failing test
 prints. Say what is wrong, what in the output and trace shows it, where in the code the cause
 is, and how you would fix it.
@@ -255,15 +259,25 @@ Not decisions to accept or overrule, but things the project leaves as they are. 
 `agree` or `object` and a comment if you object. Full texts: Accepted limits in
 `specs/phases/08-final-pass/validation.md` and `audits/final-pass-review.md`.
 
+The table lists every limit of behaviour or tooling that phase 8 leaves as it is, and the two open
+items. The limits of method in *Accepted limits* (the CI artifact kept 7 days, hand-written
+mutants, phases 3 and 4 reviewed on claim code only, learner-walk agents standing in for
+newcomers, the combined check giving evidence across the whole path, phase 8's rows guarded by
+G12 from its close) restate the plan's own terms and are not repeated here.
+
 | Id | What is left | Agree / object | Comment |
 |---|---|---|---|
 | P8-FL-7 | A reply to a server request written by a handler thread at the moment the session closes can start its reader after the wire took its list, so it can print late as the program exits; a window of microseconds, never seen in a run. | | |
 | P8-MU-8 | The raw client cannot hang up a close-delimited event stream (neither `Content-Length` nor chunking): after close, a GET stream reader may still run. The tap and the pinned server never produce one, so lessons and tours are unaffected. | | |
+| P8-R7-9 | A lone CR that ends a piece of an event stream is held until the next byte, so an event completed by it is recorded after that piece is forwarded; the pinned server writes LF only. | | |
+| P8-R7-13 | Without `POLLRDHUP` (anything but Linux) a client hang-up behind a pipelined request is not passed on to the server. | | |
+| P8-MU-3 | `tools/mutate.py` does not kill a descendant that cleared the run's tag and also started a session of its own (`setsid`); no phase 8 mutant command does. | | |
+| P8-MU-7 | A pid can be reused between the scan and the kill (microseconds), and a daemon started on demand by a mutant command (gpg-agent, ssh-agent) is killed with it; no phase 8 command starts one. | | |
 | P8-OPS-1 to P8-OPS-4 | Fixed by A52 (the lock, its queue and priorities, G1-G3 before queuing and the `runs/` cleanup, the status view); listed so you can see what A52 answers. | | |
 | P8-OPS-5 | A process a command leaves running with the lock's descriptor (a shell `&` job) keeps the lock after the command ends, as with `flock(1)`; `heavy.py status` now says so. | | |
 | P8-OPS-6 | A signal to `heavy.py` in the few microseconds after its command starts stops `heavy.py` without reaching the command. | | |
 | `tap --http` leak | Under `tap --http` the real server gets nothing on stdin, so a tap killed with SIGKILL leaves it running. Fixing it changes `tap/http.py`, which the phase 7 mutation run covers, so it needs your decision and a re-run of `audits/mutants/phase-07.json`. | | |
-| Phase 6 Era choice nit | Optional: the *Era choice* bullet in phase 6's requirements (its recon section) lists what the first message pins, but does not mention a request with no envelope that is not `initialize`; the server classifies that as legacy, so it pins the 2025 era too. An omission, not a contradiction. Say whether the bullet should name it (a wording correction to a closed record, under a new register row). | | |
+| Phase 6 Era choice nit | Optional (found by the session-5 Stage E docs review, R-nit; recorded in `audits/final-pass-review.md` section 3 and in *Accepted limits*): the *Era choice* bullet in phase 6's requirements (its recon section) lists what the first message pins, but does not mention a request with no envelope that is not `initialize`; the server classifies that as legacy, so it pins the 2025 era too. An omission, not a contradiction. Say whether the bullet should name it (a wording correction to a closed record, under a new register row). | | |
 
 ## 6. Close
 
