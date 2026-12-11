@@ -208,8 +208,7 @@ it is outside the count.
 Stage B closed on `b5793f7` (merge of `phase-08-heavy-lock`: the last merge that changed the
 phase 8 mutants, 253 of them). Closing run: 48723798230 (`gh run view <id> --json
 conclusion,headSha,attempt,event,workflowName`: a `push` to `main`, attempt 1, conclusion `success`,
-workflow `ci`, on that commit). Stage B was built beside Stage A, as the Build order allows, and
-closes after it (Stage A: `fe40e63`).
+workflow `ci`, on that commit). D8 was built beside Stage A, as the Build order allows; the D10 review and its first fixes, and walk 1's fixes (D13, `9ed8910`), also merged before Stage A closed; Stage B closes after Stage A (`fe40e63`) and after Stages C and D.
 
 - D8 (`tools/mutate.py`): merged in `5a26e0d` (C6; run 43500601371 on that commit passed).
   Later changes, each with its own rows: the kill fixes of the phase 8 mutation run (C160-C164,
@@ -234,14 +233,12 @@ closes after it (Stage A: `fe40e63`).
   item), every one fixed, two of them with a part kept as an Accepted limit with its reason
   (P8-R7-9, a CR at a piece end; P8-R7-13, off Linux). The fixes and their rows: C22-C28,
   C60-C66, C80-C84, C120-C123, C140-C142; the test flakes the full runs found after Stage A,
-  P8-FL-1 to P8-FL-7, C200-C207 (A50, A51); the findings of the mutation runs, P8-MU-1 to
-  P8-MU-8 (section 4 of the review file); the heavy-run lock, P8-OPS-1 to P8-OPS-6, C215-C226
+  P8-FL-1 to P8-FL-7, C200-C207 (A50, A51); the findings of the mutation runs, P8-MU-1 to P8-MU-7 (section 4 of the review file) and P8-MU-8 (Accepted limits, below); the heavy-run lock, P8-OPS-1 to P8-OPS-6, C215-C226
   (A52; section 5, with its own xhigh review rounds). Fixes merged in: `357538a` (43502057680),
   `334dfc4` (43503195064), `6125b1c` and `7d560f9` (both before Stage A), `04f03e2` and
   `68d1aa7`, `313a19b` (43757523531), `2b6baec` (43819129596), `0a37f46`, `9e93b0a`
   (48684617541) and `7722722` (48688427758). The disposition cells of the phase 7 findings in
-  section 2 of the review file, which still read "fixing on <branch>", were written at the close
-  of this Stage to give each fix's commit and test.
+  section 2 of the review file, which still read "fixing on <branch>" at the close commit, and the repeat paragraph of the walk record of D13 (`audits/learner-walk-lessons-05-07.md`, which still said the repeat followed once Stage A was merged), were brought up to date on `phase-08-stage-results` after the close commit (records only; no claim or deliverable changed). P8-R7-3's cell, which read "Stage A", now gives `e211e4f` and `tests/test_tap_http.py::HttpLifecycleTest::test_cleanup_leaves_no_upstream_and_no_private_dir` (C5).
 - Failed runs on `main` while Stage B was built, each read before this Stage closed (D2); none was
   re-run to get a pass:
   - 43502193359 (`6125b1c`, merge of `phase-08-fix-r7-1`), 43502214336 (`7f19ead`) and 43503402930
@@ -294,8 +291,7 @@ Stage D closed on `7731723` (merge of `phase-08-fix-c81-anchor`, after `de06fb1`
 `phase-08-walk-full`). Closing run: 48677819850 (`push` to `main`, attempt 1, `success`, on that
 commit). The run before it on `main` for `de06fb1`, 48677148660, failed:
 `tests.test_walkthrough_03_04.Doc03Test.test_lesson_03_predict_3_is_not_a_deadlock` raised
-`ValueError: substring not found`, because the walk's fix to lesson 03's Predict 3 reworded the
-phrase that C81's test anchored on (finding 4 of the full-path walk). The test was re-anchored in
+`ValueError: substring not found`, because the walk's fix to lesson 03's Predict 3 reworded the phrase that C81's test anchored on (the answer text "3. No deadlock" became "3. A slow handler" in `c3d160d`, the fix for the walk review's F5; the fix for finding 4 of the full-path walk, `0cdde07`, changed only the question). The test was re-anchored in
 `7731723`; no test was weakened and the run was not re-run. Row C15.
 
 - Walk 1, lessons 05 to 07 (`audits/learner-walk-lessons-05-07.md`, `main` at `6565d6a`): one stall
@@ -340,10 +336,9 @@ Stage E is open. Done: D14.
   `audits/autonomous-decisions.md` are corrected in place, wording only, under register row
   2026-11-14 (phase 8 final pass).
 - D14, the closing register row: written, in `specs/mission.md`, the row dated 2026-12-11 (*Phase 8
-  records sweep closed*). It names every closed record corrected in place in this phase. It is in
-  the commit that merges `phase-08-stage-results`; no earlier row was edited. The CI run of that
+  records sweep closed*). It names every closed record corrected in place in this phase. It was written on `phase-08-stage-results` when D14 closed, so it lands with the merge of that branch into `main`; no earlier row was edited. The D15 to D17 deliverables add new records; if D17's disposition corrects a closed record, a new register row pointing to this one records it. The CI run of that
   merge belongs to Stage E's close, with the runs of D15 to D17.
-- Still open for Stage E: D15, the owner review pack (`audits/owner-review-pack.md`, rows C17, C19;
+- Still open for Stage E: D15, the owner review pack (`audits/owner-review-pack.md`, row C17;
   branch `phase-08-owner-pack`, not merged; it lists A23 to A52, and A53 and the row above are to be
   added); D16, the final fault on the local branch `learning-check-final` (C21), cut last from the
   `main` that holds the rest; D17, the review before the sitting (C18, and the check of every cited

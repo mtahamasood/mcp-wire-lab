@@ -43,5 +43,5 @@ reproduced, and every citation checked pointed where it said.
 
 Only lesson 06 had a stall, so the repeat (D13) is of lesson 06, by a new fresh agent on a fresh
 clone of `main` at 313a19b (after Stage A): `audits/learner-walk-lesson-06-repeat.md`. It reached
-the end with no stall, no wrong instruction and no wrong answer, and found stall 1 fixed (seven
+the end with no stall, no wrong instruction and no wrong answer, and found stall 1 fixed as far as seen (seven
 `sdk-tour-2026` recordings, all exit 0).
