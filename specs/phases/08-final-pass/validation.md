@@ -316,10 +316,10 @@ commit). The run before it on `main` for `de06fb1`, 48677148660, failed:
 - Learner-walk agents stand in for newcomers; the owner's sitting is the human check (Accepted
   limits).
 
-### Stage E — records sweep and the owner's review pack (D14 to D17 done; closing run to be cited)
+### Stage E — records sweep and the owner's review pack (D14 to D17; closed)
 
-Stage E is open until its closing run is cited at the end of this section. Done: D14, D15, D16,
-D17.
+Stage E closed on `e0e018b` (the merge of `phase-08-d17-fixes`), run 48734636042 (`ci`, `push`,
+`main`, attempt 1, `success`, on that commit). Done: D14, D15, D16, D17.
 
 - D14, the sweep (`phase-08-d14-sweep`, merged in `b925d04`; run 48669608190 passed): closed
   records corrected in place, wording only, under register row 2026-11-14 (phase 8 final pass;
@@ -358,9 +358,10 @@ D17.
   view` and match; the findings are disposed in the report's *Disposition* section. D17-1 (a
   `ResourceWarning` on `main` since `7722722`) is fixed with a test (C227); D17-2 to D17-7 are
   fixes to the pack and the records. The fixes are on `phase-08-d17-fixes`.
-- Stage E closes on the merge of `phase-08-d17-fixes` and its passed CI run. The merge commit and
-  the run ID are added in a follow-up commit once that run has passed (C20); until then Stage E
-  has no closing run and the Result's status stays open.
+- Stage E closed on the merge of `phase-08-d17-fixes`, `e0e018b`, run 48734636042 passed (C20).
+  That run's log holds no `ResourceWarning` (D6 restored; D17-1, C227). This record was added in
+  a follow-up commit on `main` after that run, as C20 asks. The D16 branch is re-cut from the
+  `main` that holds it.
 
 ### Accepted limits
 
