@@ -184,13 +184,16 @@ that the atlas is current with the schemas and the lessons (G10), a check
 that no run output is tracked (G11), and a check that every test a validation row names exists (G12). Some things are not checked by any gate: see the Result in
 [`specs/phases/01-wire-tap/validation.md`](specs/phases/01-wire-tap/validation.md).
 
-Heavy runs take turns on one machine. `scripts/gate.sh` runs G1-G3 at once, then waits for a
-lock shared by every worktree of the clone (`tools/heavy.py`) and runs the rest holding it.
-`tools/mutate.py` does the same: it checks its spec and `runs/` at once, then queues (`--check`
-makes the checks only). `python3 tools/heavy.py status` shows who holds the lock and who is waiting. Waiters are
-served by priority, then in the order they queued; set `MCP_LAB_HEAVY_PRIORITY=high` for a short
-run that blocks a merge (it never interrupts the run holding the lock). A passing gate removes the
-`runs/` entries it made; a failing one keeps them, and `tools/mutate.py` will not start until they
+Heavy runs of a clone take turns. `scripts/gate.sh` runs G1-G3 at once, then waits for a lock
+shared by every worktree of the clone (`tools/heavy.py`; another clone has its own) and runs the
+rest holding it. `tools/mutate.py` does the same: it checks its spec and `runs/` at once, then
+queues (`--check` makes the checks only). `python3 tools/heavy.py status` shows who holds the lock
+and who is waiting. Waiters are served by priority, then in the order they queued; set
+`MCP_LAB_HEAVY_PRIORITY=high` for a short run that blocks a merge (it never interrupts the run
+holding the lock). The locked part runs in a session of its own, so closing the terminal stops it
+(SIGHUP is passed on) but a kill of the terminal's process group reaches only the wrapper:
+`heavy.py status` names the command's pid. A passing gate removes the entries that appeared in
+`runs/` while it ran; a failing one keeps them, and `tools/mutate.py` will not start until they
 are removed.
 
 The reasoning behind the project lives in [`specs/`](specs/).

@@ -23,7 +23,7 @@ results of those runs.
 | 5 | `audits/mutants/phase-05.json` | 31 | 31 | 0 | 0 | 2026-11-14 |
 | 6 | `audits/mutants/phase-06.json` | 68 | 65 | 3 | 0 | 2026-11-14 |
 | 7 | `audits/mutants/phase-07.json` | 211 | 198 | 13 | 0 | 2026-12-03, 2026-12-11 |
-| 8 | `audits/mutants/phase-08.json` | 232 | 206 | 26 | 0 | 2026-12-03; re-runs of the changed ids 2026-12-11; the 27 `p8-cancel-*` ids 2026-12-11 |
+| 8 | `audits/mutants/phase-08.json` | 253 | 227 | 26 | 0 | 2026-12-03; re-runs of the changed ids 2026-12-11; the 27 `p8-cancel-*` ids 2026-12-11; the 21 heavy-run lock ids (`p8-heavy-*`, `p8-gate-*`, two `p8-mutate-*`) 2026-12-11 |
 
 The first run of phase 5 gave 27 killed and 4 survivors; of phase 6, 53 killed and 15 survivors.
 The survivors were disposed as the sections below list, and each file was run again, in full, with
@@ -570,15 +570,18 @@ progress; the red, green and mutation runs recorded here were made on that code 
 
 The first run was `python3 tools/mutate.py --root . audits/mutants/phase-08.json` with
 `vendor/` and `clients/sdk/node_modules` linked, Node 24.22.0, 193 mutants. The merged result of
-all the runs, one row per mutant: **232 mutants, 206 killed, 26
-equivalent, 0 survivors, 0 errors** (the 205 of the runs above, 179 killed and 26 equivalent, and the
-27 `p8-cancel-*` mutants of C206, below: all 27 killed). The 26 equivalent ones are signed in the file with the
+all the runs, one row per mutant: **253 mutants, 227 killed, 26
+equivalent, 0 survivors, 0 errors** (the 205 of the runs above, 179 killed and 26 equivalent, the
+27 `p8-cancel-*` mutants of C206, below: all 27 killed, and the 21 mutants of the heavy-run lock,
+below: all 21 killed). The 26 equivalent ones are signed in the file with the
 reason (the `equivalent` field, repeated in the table); each still ran, and none was killed by a test
 (one that is, would say so in its row). A mutant is run with the command of the code it changes:
 
 | Code | Mutants | Command |
 | --- | --- | --- |
-| `tools/mutate.py` | 88 | `python3 -m unittest tests.test_mutate` |
+| `tools/mutate.py` | 90 | `python3 -m unittest tests.test_mutate` |
+| `tools/heavy.py` (the heavy-run lock, A52) | 16 | `python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest` (`LockPathTest` reads the clone's git directory, which the copy has not) |
+| `scripts/gate.sh` | 3 | `python3 -m unittest tests.test_gate` |
 | `client/http_wire.py`, `client/wire.py` | 33 | `python3 -m unittest tests.test_client_http` (22 with only its `Era2026Test`, `HttpWireTest` and `HttpStreamTest`) |
 | `client/handlers.py`, `client/modern.py`, `client/server_tour.py` | 26 | `python3 -m unittest tests.test_client_handlers`, `tests.test_client_modern`, `tests.test_client_server_tour` (two mutants run the first and the last together) |
 | `clients/sdk/src/order.ts` | 17 | `node --test clients/sdk/test/order.test.ts` |
@@ -834,6 +837,27 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-cancel-era-no-last-wait` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour does not wait for the cancelled call's late progress, so a late result would never be seen | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` (the assertion that the next client frame comes after the call's last progress is new) |
 | `p8-cancel-sdk-wait-second` | C206 | `clients/sdk/src/tour.ts` | the SDK tour cancels after the second progress, not the first | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
 | `p8-cancel-era-wait-second` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour cancels after the second progress, not the first | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-heavy-no-sigkill-escalation` | C218 | `tools/heavy.py` | no SIGKILL after the grace; --timeout no longer bounds a command that ignores SIGTERM | killed | `tests/test_heavy.py::HeavyRunTest::test_timeout_kills_a_command_that_ignores_sigterm` |
+| `p8-heavy-no-zombie-check` | C216 | `tools/heavy.py` | a zombie's ticket counts as alive and holds the queue | killed | `tests/test_heavy.py::HeavyRunTest::test_tickets_of_a_reused_pid_or_a_zombie_are_pruned` |
+| `p8-heavy-no-start-check` | C216 | `tools/heavy.py` | a reused pid keeps a dead ticket alive | killed | `tests/test_heavy.py::HeavyRunTest::test_tickets_of_a_reused_pid_or_a_zombie_are_pruned` |
+| `p8-heavy-stop-ignored-while-queued` | C218 | `tools/heavy.py` | SIGTERM or SIGHUP while queued is ignored | killed | `tests/test_heavy.py::HeavyRunTest::test_a_signal_while_queued_stops_the_waiter` |
+| `p8-heavy-stop-exit-0` | C218 | `tools/heavy.py` | a signal while queued exits 0 | killed | `tests/test_heavy.py::HeavyRunTest::test_a_signal_while_queued_stops_the_waiter` |
+| `p8-heavy-holder-not-removed` | C219 | `tools/heavy.py` | the holder record is left after a normal end | killed | `tests/test_heavy.py::HeavyRunTest::test_two_runs_never_overlap`, `tests/test_heavy.py::HeavyStatusTest::test_status_says_when_the_lock_is_held_with_no_holder_recorded` |
+| `p8-heavy-any-position-tries` | C216 | `tools/heavy.py` | waiters behind the head try the lock (barging) | killed | `tests/test_heavy.py::WaitTurnTest::test_a_waiter_behind_the_head_never_tries_the_lock` |
+| `p8-heavy-exit-negative-code` | C218 | `tools/heavy.py` | a command killed by a signal gives a negative exit | killed | `tests/test_heavy.py::HeavyRunTest::test_sighup_is_forwarded_to_the_command`, `tests/test_heavy.py::HeavyRunTest::test_sigterm_is_forwarded_to_the_command` |
+| `p8-heavy-no-grace-wait` | C218 | `tools/heavy.py` | no grace between SIGTERM and SIGKILL | killed | `tests/test_heavy.py::HeavyRunTest::test_timeout_gives_the_command_its_grace_before_sigkill` |
+| `p8-heavy-killpg-to-pid` | C218 | `tools/heavy.py` | signals reach the command's leader only, not its group | killed | `tests/test_heavy.py::HeavyRunTest::test_timeout_kills_the_group_and_exits_124` |
+| `p8-gate-preflight-inverted` | C220 | `scripts/gate.sh` | a plain gate skips G1-G3 and runs G4 unlocked | killed | `tests/test_gate.py::GateStubTest::test_after_preflight_refuses_to_run_without_the_lock`, `tests/test_gate.py::GateStubTest::test_g1_to_g3_run_before_the_gate_queues_for_the_lock` |
+| `p8-gate-trap-err-only` | C221 | `scripts/gate.sh` | runs/ is cleaned only on failure | killed | `tests/test_gate.py::GateStubTest::test_gate_lists_runs_before_g4_and_cleans_up_on_exit` |
+| `p8-mutate-any-held-counts` | C225 | `tools/mutate.py` | MCP_LAB_HEAVY_HELD naming another lock skips the queue | killed | `tests/test_mutate.py::MutateTest::test_a_run_whose_caller_holds_another_lock_still_queues` |
+| `p8-heavy-stopped-not-last` | C216 | `tools/heavy.py` | a stopped waiter at the head blocks the queue | killed | `tests/test_heavy.py::HeavyRunTest::test_a_stopped_waiter_at_the_head_does_not_block_the_queue` |
+| `p8-heavy-partial-ticket-kept` | C216 | `tools/heavy.py` | a partial ticket of a dead writer is never removed | killed | `tests/test_heavy.py::HeavyRunTest::test_dead_tickets_are_pruned` |
+| `p8-heavy-sighup-not-forwarded` | C218 | `tools/heavy.py` | SIGHUP kills heavy.py and never reaches the command | killed | `tests/test_heavy.py::HeavyRunTest::test_a_signal_while_queued_stops_the_waiter`, `tests/test_heavy.py::HeavyRunTest::test_sighup_is_forwarded_to_the_command` |
+| `p8-heavy-lock-env-relative` | C217 | `tools/heavy.py` | a relative MCP_LAB_HEAVY_LOCK splits a nested run onto another lock | killed | `tests/test_heavy.py::HeavyRunTest::test_a_relative_lock_path_is_the_same_lock_for_a_nested_run` |
+| `p8-heavy-held-any` | C217 | `tools/heavy.py` | MCP_LAB_HEAVY_HELD naming another lock skips the queue | killed | `tests/test_heavy.py::HeavyRunTest::test_different_lock_path_still_locks` |
+| `p8-heavy-no-holder-hint` | C219 | `tools/heavy.py` | status does not say the lock is held with no holder recorded | killed | `tests/test_heavy.py::HeavyStatusTest::test_status_says_when_the_lock_is_held_with_no_holder_recorded` |
+| `p8-gate-after-preflight-unchecked` | C220 | `scripts/gate.sh` | --after-preflight runs G4 onward without the lock | killed | `tests/test_gate.py::GateStubTest::test_after_preflight_refuses_to_run_without_the_lock` |
+| `p8-mutate-no-signal-exit` | C226 | `tools/mutate.py` | SIGTERM or SIGHUP kills the tool without its cleanup: the command and the copy outlive it | killed | `tests/test_mutate.py::MutateTest::test_a_stopped_run_leaves_no_command_and_no_copy` |
 
 ### Survivors of the runs before this one, and what became of them
 

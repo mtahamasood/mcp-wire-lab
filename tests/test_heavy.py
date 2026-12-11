@@ -251,7 +251,7 @@ class HeavyRunTest(HeavyCase):
         wait_for(lambda: self.queued("second"), "second to queue")
         third = self.start("third", "--priority", "low")
         wait_for(lambda: self.queued("third"), "third to queue")
-        self.assertIn("position 3 of 3", self.err("third"))
+        wait_for(lambda: "position 3 of 3" in self.err("third"), "third to print its position")
         release.touch()
         for p in (holder, first, second, third):
             self.assertEqual(self.finish(p), 0)
