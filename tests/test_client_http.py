@@ -1091,6 +1091,28 @@ class HttpWireDetailTest(Case):
             time.sleep(0.02)
         self.assertEqual(disconnected, [False])
 
+    def test_a_session_id_sent_with_a_refused_initialize_is_not_a_session(self) -> None:
+        # The id comes with the response that holds the InitializeResult (transports.mdx:198-200),
+        # so a refusal that carries one anyway gives no session: nothing is DELETEd at close.
+        def script(fake: Fake, h: http.server.BaseHTTPRequestHandler, body: bytes) -> None:
+            message = json.loads(body) if body else {}
+            if message.get("method") == "initialize":
+                reply_json(h, 400, json.dumps({"jsonrpc": "2.0", "id": message["id"], "error": {
+                    "code": -32600, "message": "no"}}).encode(),
+                    extra={"Mcp-Session-Id": "from-a-refusal"})
+            else:
+                standard(fake, h, body)
+
+        fake = self.serve(script)
+        wire, _ = self.wire(fake)
+        with self.assertRaises(RpcError):
+            wire.request("initialize", {}, timeout=5)
+        self.assertIsNone(wire.session_id)
+        self.assertIsNone(wire.terminate())
+        with fake.lock:
+            methods = [e["method"] for e in fake.log]
+        self.assertEqual(methods, ["POST"], "no DELETE for a session the server never gave")
+
 
 class SseDataTest(unittest.TestCase):
     """Phase 8 D9 (C12): `sse_data`, the client's reading of an event stream, on its own."""
@@ -1272,6 +1294,42 @@ class HttpWireDetailTwoTest(Case):
         with fake.lock:
             deletes = [e for e in fake.log if e["method"] == "DELETE"]
         self.assertEqual(len(deletes), 1)
+
+    def test_close_waits_for_the_reader_of_a_get_stream_the_server_keeps_open(self) -> None:
+        # The server refuses the DELETE and never ends the stream, so `close` has to hang the stream
+        # up itself and `join` is what waits for its reader (P8-FL-6): the reader's exit is slowed
+        # here (0.4 s in `Carrier.close`, which it calls last) so that a `close` that does not wait
+        # for it returns first, whatever the scheduler does. `grace` is longer than that delay.
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        def script(fake: Fake, h: http.server.BaseHTTPRequestHandler, body: bytes) -> None:
+            if h.command == "GET":
+                stream_head(h)
+                piece(h, b": open\n\n")
+                release.wait(10)  # DELETE does not end it
+            elif h.command == "DELETE":
+                reply_json(h, 405, b"")
+            else:
+                standard(fake, h, body)
+
+        fake = self.serve(script)
+        session, _ = self.session(fake)
+        session.grace = 1.0
+        session.initialize({"roots": {}})
+        stream = session.http._stream_thread
+        assert stream is not None
+        original = Carrier.close
+
+        def slow_close(carrier: Carrier) -> None:
+            if threading.current_thread() is stream:
+                time.sleep(0.4)
+            original(carrier)
+
+        with mock.patch.object(Carrier, "close", slow_close):
+            self.assertEqual(session.close(), 405)
+            self.assertFalse(stream.is_alive(), "close returned with the stream's reader running")
+        self.assertEqual(session.http.stream_end, "client")
 
 
 class Era2026DetailTest(Case):

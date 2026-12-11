@@ -431,5 +431,153 @@ class DrainTest(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 2.0)
 
 
+class UnixUpstream:
+    """A scripted server on a Unix socket: it reads one request, then sends `reply` (or nothing)
+    and closes. The tap opens a new connection for every exchange, so each one is served so."""
+
+    def __init__(self, case: unittest.TestCase, reply: bytes | None) -> None:
+        scratch = tempfile.TemporaryDirectory()
+        case.addCleanup(scratch.cleanup)
+        self.path = str(Path(scratch.name) / "up")
+        self.reply = reply
+        self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.listener.bind(self.path)
+        self.listener.listen(16)
+        case.addCleanup(self.listener.close)
+        threading.Thread(target=self.accept_loop, daemon=True).start()
+
+    def accept_loop(self) -> None:
+        while True:
+            try:
+                conn, _ = self.listener.accept()
+            except OSError:
+                return
+            threading.Thread(target=self.serve, args=(conn,), daemon=True).start()
+
+    def serve(self, conn: socket.socket) -> None:
+        with conn:
+            conn.settimeout(5)
+            data = b""
+            try:
+                while b"\r\n\r\n" not in data:
+                    chunk = conn.recv(65536)
+                    if not chunk:
+                        return
+                    data += chunk
+                head, _, body = data.partition(b"\r\n\r\n")
+                length = 0
+                for line in head.split(b"\r\n")[1:]:
+                    name, _, value = line.partition(b":")
+                    if name.strip().lower() == b"content-length":
+                        length = int(value)
+                while len(body) < length:
+                    body += conn.recv(65536)
+                if self.reply is not None:
+                    conn.sendall(self.reply)
+            except OSError:
+                return
+
+
+class LiveProxy:
+    """A `Proxy` serving on a loopback port, in this process, with a `FakeTrace`."""
+
+    def __init__(self, case: unittest.TestCase, upstream: UnixUpstream) -> None:
+        self.trace = FakeTrace()
+        self.proxy = Proxy(0, upstream.path, self.trace)  # type: ignore[arg-type]
+        threading.Thread(target=self.proxy.serve_forever, daemon=True).start()
+        case.addCleanup(self.proxy.server_close)
+        case.addCleanup(self.proxy.shutdown)
+        self.port = self.proxy.server_address[1]
+
+    def connect(self, case: unittest.TestCase) -> socket.socket:
+        client = socket.create_connection(("127.0.0.1", self.port))
+        client.settimeout(5)
+        case.addCleanup(client.close)
+        return client
+
+
+POST = b"POST /mcp HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}"
+ANSWER = (b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}")
+
+
+class WatchEndsWithTheExchangeTest(unittest.TestCase):
+    """Phase 7 C120 (D9): a finished exchange's watch is stopped, not left to see what follows."""
+
+    def test_a_502_the_tap_gave_is_not_ended_by_a_client_leaving_after_it(self) -> None:
+        # The upstream takes the request and closes with no answer, so the tap answers 502 itself.
+        # The watch is stopped before that answer is written; a client that reads it and hangs up
+        # has left nothing, and `http-end` by `client` would say a client left an exchange the tap
+        # had already answered (phase 7 requirements: a 502 is `by: tap`). The test holds the
+        # handler after the 502 until the client has hung up, then for up to 1 s for a watch to see
+        # it: a watch that was not stopped answers within microseconds, so the mutant always shows.
+        # With the code as it is no watch runs: the wait lasts its whole second, nothing can fail.
+        proxy = LiveProxy(self, UnixUpstream(self, None))
+        written, hung_up, saw = threading.Event(), threading.Event(), threading.Event()
+        original_502 = ProxyHandler.answer_502
+        original_left = ClientWatch.client_left
+
+        def answer_502(handler: ProxyHandler, number: int) -> None:
+            original_502(handler, number)
+            handler.wfile.flush()
+            written.set()
+            hung_up.wait(5)
+            saw.wait(1.0)
+
+        def client_left(watch: ClientWatch) -> None:
+            saw.set()
+            original_left(watch)
+
+        with (mock.patch.object(ProxyHandler, "answer_502", answer_502),
+              mock.patch.object(ClientWatch, "client_left", client_left)):
+            client = proxy.connect(self)
+            client.sendall(POST)
+            head = b""
+            while b"\r\n\r\n" not in head:
+                head += client.recv(4096)
+            self.assertTrue(head.startswith(b"HTTP/1.1 502"))
+            self.assertTrue(written.wait(5))
+            client.close()  # it has its answer and goes
+            hung_up.set()
+            proxy.proxy.drain(10)
+        self.assertEqual([e["http"]["by"] for e in proxy.trace.events("http-response")], ["tap"])
+        self.assertEqual(proxy.trace.events("http-end"), [])
+
+    def test_the_watch_of_a_finished_exchange_ends_soon_on_a_kept_open_connection(self) -> None:
+        # Five exchanges on one keep-alive connection, which then stays open: each watch has to
+        # end within a few of its periods, not leave a thread per exchange for as long as the
+        # connection lives. Counted with a wrapper of `ClientWatch._run`; the wait is for the
+        # condition, with a long bound that only a failure reaches.
+        proxy = LiveProxy(self, UnixUpstream(self, ANSWER))
+        lock = threading.Lock()
+        count = {"started": 0, "running": 0}
+        original = ClientWatch._run
+
+        def counting(watch: ClientWatch) -> None:
+            with lock:
+                count["started"] += 1
+                count["running"] += 1
+            try:
+                original(watch)
+            finally:
+                with lock:
+                    count["running"] -= 1
+
+        with mock.patch.object(ClientWatch, "_run", counting):
+            client = proxy.connect(self)
+            for _ in range(5):
+                client.sendall(POST)
+                got = b""
+                while not got.endswith(b"{}"):
+                    got += client.recv(4096)
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                with lock:
+                    if count["started"] == 5 and count["running"] == 0:
+                        break
+                time.sleep(0.02)
+            with lock:
+                self.assertEqual(count, {"started": 5, "running": 0})
+
+
 if __name__ == "__main__":
     unittest.main()

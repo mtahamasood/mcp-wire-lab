@@ -706,7 +706,7 @@
    "new": "                except OSError:\n                    return\n                break\n        else:",
    "command": "python3 -m unittest tests.test_tap_sse tests.test_tap_http.SseTest tests.test_tap_http.HttpRecordTest tests.test_tap_http.HttpForwardTest tests.test_tap_http.ClientHangUpTest tests.test_tap_http_pump",
    "note": "C120: a poll error ends the watch without a hang-up",
-   "equivalent": "`poll` raises OSError only for a closed or invalid descriptor; the watch then runs only after the exchange is over, when `_done` is set and `client_left` does nothing."
+   "equivalent": "on Linux `poll` does not raise for a closed or invalid descriptor (it returns POLLNVAL, which breaks the loop as a hang-up in both versions); the `except OSError` branch is left for ENOMEM, since EINTR is retried (PEP 475), and no test can cause that."
   },
   {
    "id": "p7-watch-period",
@@ -714,8 +714,7 @@
    "old": "WATCH_PERIOD = 0.2",
    "new": "WATCH_PERIOD = 60.0",
    "command": "python3 -m unittest tests.test_tap_sse tests.test_tap_http.SseTest tests.test_tap_http.HttpRecordTest tests.test_tap_http.HttpForwardTest tests.test_tap_http.ClientHangUpTest tests.test_tap_http_pump",
-   "note": "C120: a finished exchange's watch lingers for a minute",
-   "equivalent": "the period only bounds how long a watch thread outlives its exchange; a hang-up wakes the poll at once and `client_left` ignores a finished exchange."
+   "note": "C120: a finished exchange's watch lingers for a minute"
   },
   {
    "id": "p7-watch-fallback-queued-ends",
@@ -795,8 +794,7 @@
    "old": "            watch.stop()\n            conn.close()\n            return None\n",
    "new": "            conn.close()\n            return None\n",
    "command": "python3 -m unittest tests.test_tap_sse tests.test_tap_http.SseTest tests.test_tap_http.HttpRecordTest tests.test_tap_http.HttpForwardTest tests.test_tap_http.ClientHangUpTest tests.test_tap_http_pump",
-   "note": "C120: the watch is not stopped when the upstream failed",
-   "equivalent": "`exchange` stops the watch in its `finally` as soon as `relay` returns, on the same thread, so the line in `open_upstream` only brings the stop forward."
+   "note": "C120: the watch is not stopped when the upstream failed"
   },
   {
    "id": "p7-relay-finally-stop",
@@ -805,7 +803,7 @@
    "new": "        finally:\n            conn.close()\n",
    "command": "python3 -m unittest tests.test_tap_sse tests.test_tap_http.SseTest tests.test_tap_http.HttpRecordTest tests.test_tap_http.HttpForwardTest tests.test_tap_http.ClientHangUpTest tests.test_tap_http_pump",
    "note": "C120: `relay` does not stop the watch itself",
-   "equivalent": "`exchange` stops the watch in its `finally` right after `relay` returns, on the same thread."
+   "equivalent": "equivalent but for a scheduling race: `exchange` stops the watch in its `finally` right after `relay` returns, and nothing is written to the client between `conn.close()` and that stop; only a hang-up that the watch sees in those few instructions would set `gone` (and so `close_connection`) in the mutant and not in the original, and no test can aim at that interleaving. The stop in `open_upstream` before the 502 is another case (`p7-open-stop-on-fail`)."
   },
   {
    "id": "p7-relay-head-oserror",
@@ -941,8 +939,7 @@
    "old": "if is_init and resp.status == 200:",
    "new": "if is_init:",
    "command": "python3 -m unittest tests.test_client_http",
-   "note": "C11: the session id is read from any initialize answer",
-   "equivalent": "a non-200 answer to `initialize` carries no `Mcp-Session-Id`, so `getheader` gives None, which is what `session_id` already is."
+   "note": "C11: the session id is read from any initialize answer"
   },
   {
    "id": "p7-wire-session-never-set",
@@ -1695,7 +1692,6 @@
    "old": "        if self._stream_thread is not None:\n            threads.append(self._stream_thread)\n        for thread in threads:",
    "new": "        for thread in threads:",
    "note": "C205: join does not wait for the GET stream thread",
-   "equivalent": "`HttpSession.close` calls `wait_stream_end(grace)` before `join`, so the stream thread has ended or been given its whole grace already.",
    "file": "client/http_wire.py",
    "command": "python3 -m unittest tests.test_client_http"
   },
