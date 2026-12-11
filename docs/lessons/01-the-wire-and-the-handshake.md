@@ -14,10 +14,12 @@ Setup, once: `scripts/bootstrap.sh` (see the README). Everything below runs from
 
 ## Predict
 
+A few words first. MCP messages are JSON-RPC 2.0 messages; in MCP each one is a single JSON object on its own line. A *frame* is one such line on the wire. A *request* has an `id` and gets a reply carrying the same `id`; a *notification* has no `id` and gets no reply. The fixture below does the handshake, asks for the tool list, and then sends a `ping` (a request that only asks "are you there?"). The *tap* is the lab's recorder that sits between client and server and writes every frame to a trace file.
+
 Before you run anything, write down on paper or in a scratch file:
 
 1. How many lines does the client send, and how many does the server send back?
-2. Which of those lines have an `id`, and which do not? Why?
+2. The server's replies carry ids too. Which id does each reply carry, and could the replies arrive in a different order from the requests?
 3. What does the server say in answer to `initialize` that the client did not say in the question?
 4. Does anything appear on stderr? Where would it show up if you only watched stdout?
 
@@ -206,7 +208,8 @@ The *Predict* answers:
 1. The client sends four lines (`initialize`, `notifications/initialized`, `tools/list`, `ping`);
    the server sends three back on stdout, one reply per request. The notification gets none.
 2. The three requests have an `id` (0, 1, 2) and each reply carries the same `id` as its request,
-   which is how the client matches them. `notifications/initialized` has no `id`: it is a
+   which is how the client matches them by id and not by position, so the order of replies would
+   not matter to it. `notifications/initialized` has no `id`: it is a
    notification, a message that expects no reply.
 3. Which protocol version it chose (here the same `2025-11-25` the client offered), the
    server's own `capabilities`, its name and version (`serverInfo`) and an `instructions` text.

@@ -1212,7 +1212,7 @@
   {
    "id": "p7-wire-receive-inline",
    "file": "client/http_wire.py",
-   "old": "        receiver = threading.Thread(target=self._receive, args=(carrier, message, kind, is_init),\n                                    daemon=True)\n        with self._lock:\n            self._receivers.add(receiver)\n        receiver.start()\n        if kind != \"request\":\n            receiver.join(CONNECT_TIMEOUT)\n",
+   "old": "        receiver = threading.Thread(target=self._receive, args=(carrier, message, kind, is_init),\n                                    daemon=True)\n        with self._lock:\n            # Started while registered: `join` takes its list under this lock and a thread not\n            # yet started cannot be joined. The reader's own exit takes the lock too, so it\n            # waits for the registration.\n            self._receivers.add(receiver)\n            try:\n                receiver.start()\n            except BaseException:\n                self._receivers.discard(receiver)  # never started: `join` must not see it\n                raise\n        if kind != \"request\":\n            receiver.join(CONNECT_TIMEOUT)\n",
    "new": "        self._receive(carrier, message, kind, is_init)\n",
    "command": "python3 -m unittest tests.test_client_http.HttpWireTest.test_reply_to_server_request_while_its_stream_is_open",
    "note": "C13: a response is read on the writer's thread, so a long one blocks the next POST",
@@ -1664,8 +1664,8 @@
   },
   {
    "id": "p7-wire-receivers-unfiled",
-   "old": "        with self._lock:\n            self._receivers.add(receiver)\n",
-   "new": "",
+   "old": "            self._receivers.add(receiver)\n            try:\n                receiver.start()\n",
+   "new": "            try:\n                receiver.start()\n",
    "note": "C205: the receiver threads are not filed, so close has none to wait for",
    "file": "client/http_wire.py",
    "command": "python3 -m unittest tests.test_client_http"
@@ -1689,8 +1689,8 @@
   },
   {
    "id": "p7-wire-join-stream-dropped",
-   "old": "        if self._stream_thread is not None:\n            threads.append(self._stream_thread)\n        for thread in threads:",
-   "new": "        for thread in threads:",
+   "old": "            if self._stream_thread is not None:\n                threads.append(self._stream_thread)\n",
+   "new": "",
    "note": "C205: join does not wait for the GET stream thread",
    "file": "client/http_wire.py",
    "command": "python3 -m unittest tests.test_client_http"

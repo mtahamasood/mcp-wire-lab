@@ -184,6 +184,24 @@ def standard(fake: Fake, h: http.server.BaseHTTPRequestHandler, body: bytes) -> 
         reply_json(h, 202, b"")
 
 
+class WatchedLock:
+    """A lock that sets `waited` when the thread named `watch` finds it taken and has to wait."""
+
+    def __init__(self, watch: str) -> None:
+        self._lock = threading.Lock()
+        self.watch = watch
+        self.waited = threading.Event()
+
+    def __enter__(self) -> None:
+        if not self._lock.acquire(blocking=False):
+            if threading.current_thread().name == self.watch:
+                self.waited.set()
+            self._lock.acquire()
+
+    def __exit__(self, *exc: object) -> None:
+        self._lock.release()
+
+
 class Case(unittest.TestCase):
     def serve(self, script: Script, *, sequential: bool = False) -> Fake:
         fake = Fake(script, sequential=sequential)
@@ -291,6 +309,23 @@ class HttpWireTest(Case):
             self.assertEqual(entry["headers"]["mcp-protocol-version"], "2025-06-18",
                              entry["method"])
 
+    def test_a_later_reply_under_the_initialize_id_does_not_change_the_version(self) -> None:
+        # C64 (F4 of the review of the phase 8 mutants): manual mode sends ids as typed, so a
+        # later request can reuse the initialize id. Its result has no `protocolVersion`; the
+        # version the first reply fixed stays, and the next POST still names it.
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        wire.send_line(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                   "params": {}}))
+        wire.join(5)
+        self.assertEqual(wire.protocol_version, "2025-11-25")
+        wire.send_line(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}))
+        wire.join(5)
+        wire.notify("notifications/x")
+        self.assertTrue(fake.wait_for(lambda e: b"notifications/x" in e["body"]))
+        self.assertEqual(wire.protocol_version, "2025-11-25")
+        self.assertEqual(fake.posted()[-1]["_headers"]["mcp-protocol-version"], "2025-11-25")
+
     def test_json_and_sse_bodies_reach_the_line_handler(self) -> None:
         asked: list[dict[str, Any]] = []
 
@@ -363,6 +398,20 @@ class HttpWireTest(Case):
         self.assertIn("not yours", str(caught.exception))
         self.assertLess(time.monotonic() - started, 2.0)
 
+    def test_error_status_to_a_notification_is_reported_whatever_the_body_says(self) -> None:
+        """A notification has no reply, so a body shaped like one belongs to nothing: the refused
+        POST is reported (P8-R7-8's rule, held for a message with no id)."""
+        def script(fake: Fake, h: http.server.BaseHTTPRequestHandler, body: bytes) -> None:
+            reply_json(h, 400, json.dumps({"jsonrpc": "2.0", "id": 1, "result": {}}).encode())
+
+        fake = self.serve(script)
+        wire, reports = self.wire(fake)
+        wire.notify("notifications/x")
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not any("POST failed" in r for r in reports):
+            time.sleep(0.02)
+        self.assertTrue(any("POST failed: " in r and "400" in r for r in reports), reports)
+
     def test_404_ends_the_session(self) -> None:
         def script(fake: Fake, h: http.server.BaseHTTPRequestHandler, body: bytes) -> None:
             if not body:
@@ -429,6 +478,31 @@ class HttpWireTest(Case):
         self.assertEqual(seen_at_202, [2])  # initialize and initialized only
         self.assertEqual([m["method"] for m in fake.posted()],
                          ["initialize", "notifications/initialized", "ping"])
+
+    def test_next_post_waits_for_a_reply_and_a_junk_line_too(self) -> None:
+        # C203: what carries no request is waited for, not only a notification: a reply to the
+        # server's request and a line that is not JSON-RPC at all (manual mode sends it as typed).
+        sends: list[tuple[str, Callable[[HttpWire], None]]] = [
+            ("reply", lambda wire: wire.send_message({"jsonrpc": "2.0", "id": 5, "result": {}})),
+            ("junk", lambda wire: wire.send_line("{not json")),
+        ]
+        for name, send in sends:
+            seen_at_answer: list[int] = []
+
+            def script(fake: Fake, h: http.server.BaseHTTPRequestHandler, body: bytes,
+                       seen_at_answer: list[int] = seen_at_answer) -> None:
+                if body.startswith(b"{") and b"notifications/x" not in body:
+                    time.sleep(0.3)
+                    with fake.lock:
+                        seen_at_answer.append(len(fake.log))
+                reply_json(h, 202, b"")
+
+            fake = self.serve(script)
+            wire, _ = self.wire(fake)
+            send(wire)
+            wire.notify("notifications/x")
+            self.assertTrue(fake.wait_for(lambda e: b"notifications/x" in e["body"]), name)
+            self.assertEqual(seen_at_answer, [1], f"{name}: the next POST overtook it")
 
     def test_reply_to_server_request_while_its_stream_is_open(self) -> None:
         stream_open_at_reply: list[bool] = []
@@ -572,6 +646,148 @@ class HttpStreamTest(Case):
         self.assertTrue(entered.wait(5))
         session.close()
         self.assertTrue(finished.is_set(), "close returned while a receiver was still running")
+
+    def test_join_gives_the_readers_the_timeout_in_all(self) -> None:
+        # C205: `join(timeout)` waits up to `timeout` seconds for all the readers together, and
+        # no longer; two readers that never end cost the timeout once, not twice, not for ever.
+        wire = HttpWire("http://127.0.0.1:9/mcp", report=lambda _text: None)
+        release = threading.Event()
+        self.addCleanup(release.set)
+        readers = [threading.Thread(target=release.wait, args=(10,), daemon=True) for _ in "ab"]
+        for reader in readers:
+            reader.start()
+        wire._receivers.update(readers)
+        started = time.monotonic()
+        wire.join(0.4)
+        took = time.monotonic() - started
+        self.assertGreaterEqual(took, 0.35, "it waited for them")
+        self.assertLess(took, 0.7, "for the timeout in all, not for each of them")
+        # the GET stream's thread is one of the readers
+        wire._receivers.clear()
+        wire._stream_thread = readers[0]
+        started = time.monotonic()
+        wire.join(0.4)
+        self.assertGreaterEqual(time.monotonic() - started, 0.35, "it waited for the stream reader")
+
+    def test_next_post_waits_no_longer_than_the_connect_timeout_for_an_answer(self) -> None:
+        # C203: the wait for a notification's answer is bounded by CONNECT_TIMEOUT; a server that
+        # never answers it cannot hold the client's later messages back for ever.
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        def script(fake: Fake, h: http.server.BaseHTTPRequestHandler, body: bytes) -> None:
+            release.wait(2)
+
+        fake = self.serve(script)
+        wire, _ = self.wire(fake)
+        with mock.patch("client.http_wire.CONNECT_TIMEOUT", 0.4):
+            sender = threading.Thread(target=wire.notify, args=("notifications/x",), daemon=True)
+            started = time.monotonic()
+            sender.start()
+            sender.join(3.0)
+            took = time.monotonic() - started
+        self.addCleanup(wire.close_connections)  # ends the reader a failing run leaves waiting
+        self.assertFalse(sender.is_alive(), "the send is still waiting for the answer")
+        self.assertGreaterEqual(took, 0.35, "it waited for the answer")
+
+    def _during_start(self, name: str, begin: Callable[[HttpWire], object],
+                      during: Callable[[HttpWire], object], wire: HttpWire) -> list[BaseException]:
+        """Run `during(wire)` on a thread while `begin(wire)` is held at the `Thread.start` of
+        its reader `name`; return what `during` raised (nothing: an empty list).
+
+        The start is released only once `during` has either ended or had to wait for the wire's
+        lock (a `WatchedLock` tells), so on a wire that started the reader outside the lock the
+        outcome does not depend on how soon the thread runs.
+        """
+        entered, release = threading.Event(), threading.Event()
+        real_start = threading.Thread.start
+
+        def start(thread: threading.Thread) -> None:
+            if getattr(thread._target, "__name__", "") == name:  # type: ignore[attr-defined]
+                entered.set()
+                release.wait(10)
+            real_start(thread)
+
+        lock = WatchedLock("joiner")
+        wire._lock = lock  # type: ignore[assignment]
+        raised: list[BaseException] = []
+
+        def act() -> None:
+            try:
+                during(wire)
+            except BaseException as exc:  # noqa: BLE001 - the test reports it
+                raised.append(exc)
+
+        self.addCleanup(release.set)
+        with mock.patch.object(threading.Thread, "start", start):
+            starter = threading.Thread(target=begin, args=(wire,), daemon=True)
+            starter.start()
+            self.assertTrue(entered.wait(5), "the reader thread was never started")
+            joiner = threading.Thread(target=act, name="joiner", daemon=True)
+            joiner.start()
+            deadline = time.monotonic() + 5
+            while joiner.is_alive() and not lock.waited.is_set() and time.monotonic() < deadline:
+                joiner.join(0.01)
+            release.set()
+            joiner.join(10)
+            starter.join(10)
+        self.assertFalse(joiner.is_alive())
+        return raised
+
+    def _start_raises(self, name: str) -> mock._patch[Any]:
+        """Patch `Thread.start` to raise for the reader thread `name` (as with no thread left)."""
+        real_start = threading.Thread.start
+
+        def start(thread: threading.Thread) -> None:
+            if getattr(thread._target, "__name__", "") == name:  # type: ignore[attr-defined]
+                raise RuntimeError("can't start new thread")
+            real_start(thread)
+
+        return mock.patch.object(threading.Thread, "start", start)
+
+    def test_join_does_not_see_a_receiver_that_is_not_started(self) -> None:
+        # C222: `close` called `join` between a POST response reader being registered and being
+        # started; `Thread.join` raised "cannot join thread before it is started".
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        raised = self._during_start(
+            "_receive", lambda w: w.notify("notifications/x"), lambda w: w.join(5), wire)
+        self.assertEqual(raised, [])
+
+    def test_join_does_not_see_a_stream_thread_that_is_not_started(self) -> None:
+        # C222: the same for the GET stream's thread, assigned before it was started.
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        wire.session_id = SESSION
+        raised = self._during_start("run", lambda w: w.open_stream(), lambda w: w.join(5), wire)
+        self.assertEqual(raised, [])
+
+    def test_wait_stream_end_does_not_see_a_stream_thread_that_is_not_started(self) -> None:
+        # C222: `wait_stream_end` reads the stream thread under the lock too.
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        wire.session_id = SESSION
+        raised = self._during_start(
+            "run", lambda w: w.open_stream(), lambda w: w.wait_stream_end(5), wire)
+        self.assertEqual(raised, [])
+
+    def test_join_after_a_reader_failed_to_start(self) -> None:
+        # C222: a reader whose thread cannot be started is not left registered for `join`.
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        with self._start_raises("_receive"), self.assertRaises(RuntimeError):
+            wire.notify("notifications/x")
+        wire.join(1)
+
+    def test_join_after_the_stream_thread_failed_to_start(self) -> None:
+        # C222: the same for the GET stream's thread.
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        wire.session_id = SESSION
+        with self._start_raises("run"), self.assertRaises(RuntimeError):
+            wire.open_stream()
+        wire.join(1)
+        wire.wait_stream_end(1)
 
     def test_unanswered_delete_is_bounded(self) -> None:
         """P8-R7-5: a DELETE the server never answers ends `close` after the grace, not never."""
@@ -745,6 +961,18 @@ class Era2026Test(Case):
         self.assertIn("plain ASCII", str(caught.exception))
         self.assertEqual(len(fake.log), before, "nothing was sent")
         self.assertEqual(session.wire._pending, {}, "the refused request left no pending entry")
+
+    def test_a_control_character_in_a_name_is_refused(self) -> None:
+        """The name is a header value, whose plain ASCII is the printable characters: DEL, a line
+        feed and a NUL are refused as a non-ASCII name is (C61's rule, not only past 0x7F)."""
+        fake = self.serve(modern)
+        session = self.modern(fake)
+        before = len(fake.log)
+        for name in ("ec\x7fho", "ec\nho", "ec\x00ho"):
+            with self.assertRaises(ValueError, msg=repr(name)):
+                session.call("tools/call", {"name": name, "arguments": {}})
+        self.assertEqual(len(fake.log), before, "nothing was sent")
+        self.assertEqual(session.wire._pending, {}, "the refused requests left no pending entry")
 
     def test_name_with_edge_whitespace_is_refused(self) -> None:
         """P8-R7-7: leading or trailing space or tab MUST be Base64 (out of scope), so refuse;

@@ -53,6 +53,8 @@ Closed 2026-10-21 by the agent under the owner's delegation (register row 2026-1
 
 ### Owner learning check (LP6)
 
+*Superseded by phase 8 (register row 2026-11-14, learning check superseded): the combined learning check in `audits/owner-review-pack.md` replaces this one. Kept for the record.*
+
 Optional (register row 2026-10-21, learning check). Answers by the owner only.
 
 1. *Explain.* Record `scripts/record.sh --client server-tour lc3` and, from `tap.show` alone,

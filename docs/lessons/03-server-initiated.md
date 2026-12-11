@@ -23,8 +23,9 @@ Before you run anything, write down:
    server's list of tools compared with lesson 02, where the client declared nothing?
 2. The server numbers its own requests from 0, like the client. Both are in flight at the same
    time. How many messages in the trace will have `"id": 0`, and how can you tell them apart?
-3. The server sends a request while the client's own `tools/call` is still unanswered. What would
-   happen if the client handled the server's request on the same thread that reads the pipe?
+3. The server sends a request while the client's own `tools/call` is still unanswered. The client
+   hands the server's request to a worker thread instead of answering on the thread that reads
+   the pipe. What does the worker thread buy?
 4. A client that declared nothing is sent `sampling/createMessage` anyway. What should it answer?
 
 (Answers to 1 to 4: the *Predict answers* at the end.)
@@ -149,7 +150,7 @@ Run the same command without the redirect and read every note against your predi
   for, or whose capability it did not declare, gets `-32601`, method not found; an
   `elicitation/create` in a mode it did not declare gets `-32602`, invalid params.
 - `Handlers.handle_request`: the reply is built and sent on a worker thread, so the reader can go
-  on reading. That is the answer to Predict 3: on one thread, a slow handler would stall
+  on reading. That is the answer to Predict 3: without the worker, on one thread, a slow handler would stall
   the reader, and everything else the reader delivers would wait behind it.
 - `Handlers.handle_notification` and `Handlers._react`: a list-changed notification marks the list,
   and a second thread waits 50 ms before it re-requests, so the five `tools/list_changed` the server
@@ -247,11 +248,11 @@ The *Predict* answers:
 2. Four: the client's `initialize`, the server's reply to it, the server's first `roots/list`,
    and the client's answer to that. A request is told from a response by shape, and the two ids
    0 belong to two different counters.
-3. No deadlock in this client: the reply is built and written locally, so nothing in the answer
-   path waits for the reader (the tour passes even if the reply is sent on the reader thread). What
-   the worker thread buys is a slow handler (a model, a person) that does not stall the reader, so
-   the client's own replies, progress and cancellations are not held up behind it, and a handler
-   that sends its own request and waits for the reply could not deadlock.
+3. A slow handler (a model, a person) does not stall the reader, so the client's own replies,
+   progress and cancellations are not held up behind it, and a handler that sends its own request
+   and waits for the reply could not deadlock. There is no deadlock in this client even without the
+   worker: the reply is built and written locally, so nothing in the answer path waits for the
+   reader (the tour passes even if the reply is sent on the reader thread).
 4. An error response under the server's own id: `-32601` for an undeclared capability (see 4 above).
 
 </details>
