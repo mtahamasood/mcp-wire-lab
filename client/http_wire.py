@@ -263,7 +263,11 @@ class HttpWire(Wire):
             # yet started cannot be joined. The reader's own exit takes the lock too, so it
             # waits for the registration.
             self._receivers.add(receiver)
-            receiver.start()
+            try:
+                receiver.start()
+            except BaseException:
+                self._receivers.discard(receiver)  # never started: `join` must not see it
+                raise
         if kind != "request":
             receiver.join(CONNECT_TIMEOUT)
 
@@ -436,7 +440,11 @@ class HttpWire(Wire):
         stream = threading.Thread(target=run, daemon=True)
         with self._lock:  # assigned and started together, as the POST readers are
             self._stream_thread = stream
-            stream.start()
+            try:
+                stream.start()
+            except BaseException:
+                self._stream_thread = None  # never started: `join` must not see it
+                raise
         ready.wait(timeout)
         return status[0] if status else None
 
