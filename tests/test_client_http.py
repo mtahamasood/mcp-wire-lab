@@ -176,6 +176,24 @@ def standard(fake: Fake, h: http.server.BaseHTTPRequestHandler, body: bytes) -> 
         reply_json(h, 202, b"")
 
 
+class WatchedLock:
+    """A lock that sets `waited` when the thread named `watch` finds it taken and has to wait."""
+
+    def __init__(self, watch: str) -> None:
+        self._lock = threading.Lock()
+        self.watch = watch
+        self.waited = threading.Event()
+
+    def __enter__(self) -> None:
+        if not self._lock.acquire(blocking=False):
+            if threading.current_thread().name == self.watch:
+                self.waited.set()
+            self._lock.acquire()
+
+    def __exit__(self, *exc: object) -> None:
+        self._lock.release()
+
+
 class Case(unittest.TestCase):
     def serve(self, script: Script, *, sequential: bool = False) -> Fake:
         fake = Fake(script, sequential=sequential)
@@ -565,10 +583,15 @@ class HttpStreamTest(Case):
         session.close()
         self.assertTrue(finished.is_set(), "close returned while a receiver was still running")
 
-    def _join_while_start_is_held(self, name: str, begin: Callable[[HttpWire], object],
-                                  wire: HttpWire) -> list[BaseException]:
-        """Run `begin(wire)` on a thread whose reader thread `name` is held at `Thread.start`,
-        call `wire.join` meanwhile, and return what `join` raised (nothing: an empty list)."""
+    def _during_start(self, name: str, begin: Callable[[HttpWire], object],
+                      during: Callable[[HttpWire], object], wire: HttpWire) -> list[BaseException]:
+        """Run `during(wire)` on a thread while `begin(wire)` is held at the `Thread.start` of
+        its reader `name`; return what `during` raised (nothing: an empty list).
+
+        The start is released only once `during` has either ended or had to wait for the wire's
+        lock (a `WatchedLock` tells), so on a wire that started the reader outside the lock the
+        outcome does not depend on how soon the thread runs.
+        """
         entered, release = threading.Event(), threading.Event()
         real_start = threading.Thread.start
 
@@ -578,11 +601,13 @@ class HttpStreamTest(Case):
                 release.wait(10)
             real_start(thread)
 
+        lock = WatchedLock("joiner")
+        wire._lock = lock  # type: ignore[assignment]
         raised: list[BaseException] = []
 
-        def join() -> None:
+        def act() -> None:
             try:
-                wire.join(5)
+                during(wire)
             except BaseException as exc:  # noqa: BLE001 - the test reports it
                 raised.append(exc)
 
@@ -591,22 +616,35 @@ class HttpStreamTest(Case):
             starter = threading.Thread(target=begin, args=(wire,), daemon=True)
             starter.start()
             self.assertTrue(entered.wait(5), "the reader thread was never started")
-            joiner = threading.Thread(target=join, daemon=True)
+            joiner = threading.Thread(target=act, name="joiner", daemon=True)
             joiner.start()
-            joiner.join(0.3)  # a join that raises has ended; one that waits for the lock has not
+            deadline = time.monotonic() + 5
+            while joiner.is_alive() and not lock.waited.is_set() and time.monotonic() < deadline:
+                joiner.join(0.01)
             release.set()
             joiner.join(10)
             starter.join(10)
         self.assertFalse(joiner.is_alive())
         return raised
 
+    def _start_raises(self, name: str) -> mock._patch[Any]:
+        """Patch `Thread.start` to raise for the reader thread `name` (as with no thread left)."""
+        real_start = threading.Thread.start
+
+        def start(thread: threading.Thread) -> None:
+            if getattr(thread._target, "__name__", "") == name:  # type: ignore[attr-defined]
+                raise RuntimeError("can't start new thread")
+            real_start(thread)
+
+        return mock.patch.object(threading.Thread, "start", start)
+
     def test_join_does_not_see_a_receiver_that_is_not_started(self) -> None:
-        # C222: `close` called `join` between a POST response reader being registered
-        # and being started; `Thread.join` raised "cannot join thread before it is started".
+        # C222: `close` called `join` between a POST response reader being registered and being
+        # started; `Thread.join` raised "cannot join thread before it is started".
         fake = self.serve(standard)
         wire, _ = self.wire(fake)
-        raised = self._join_while_start_is_held(
-            "_receive", lambda w: w.notify("notifications/x"), wire)
+        raised = self._during_start(
+            "_receive", lambda w: w.notify("notifications/x"), lambda w: w.join(5), wire)
         self.assertEqual(raised, [])
 
     def test_join_does_not_see_a_stream_thread_that_is_not_started(self) -> None:
@@ -614,8 +652,35 @@ class HttpStreamTest(Case):
         fake = self.serve(standard)
         wire, _ = self.wire(fake)
         wire.session_id = SESSION
-        raised = self._join_while_start_is_held("run", lambda w: w.open_stream(), wire)
+        raised = self._during_start("run", lambda w: w.open_stream(), lambda w: w.join(5), wire)
         self.assertEqual(raised, [])
+
+    def test_wait_stream_end_does_not_see_a_stream_thread_that_is_not_started(self) -> None:
+        # C222: `wait_stream_end` reads the stream thread under the lock too.
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        wire.session_id = SESSION
+        raised = self._during_start(
+            "run", lambda w: w.open_stream(), lambda w: w.wait_stream_end(5), wire)
+        self.assertEqual(raised, [])
+
+    def test_join_after_a_reader_failed_to_start(self) -> None:
+        # C222: a reader whose thread cannot be started is not left registered for `join`.
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        with self._start_raises("_receive"), self.assertRaises(RuntimeError):
+            wire.notify("notifications/x")
+        wire.join(1)
+
+    def test_join_after_the_stream_thread_failed_to_start(self) -> None:
+        # C222: the same for the GET stream's thread.
+        fake = self.serve(standard)
+        wire, _ = self.wire(fake)
+        wire.session_id = SESSION
+        with self._start_raises("run"), self.assertRaises(RuntimeError):
+            wire.open_stream()
+        wire.join(1)
+        wire.wait_stream_end(1)
 
     def test_unanswered_delete_is_bounded(self) -> None:
         """P8-R7-5: a DELETE the server never answers ends `close` after the grace, not never."""
