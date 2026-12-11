@@ -1498,8 +1498,8 @@
   {
    "id": "p8-httpwire-join-no-stream",
    "file": "client/http_wire.py",
-   "old": "        if self._stream_thread is not None:\n            threads.append(self._stream_thread)\n        for thread in threads:",
-   "new": "        for thread in threads:",
+   "old": "            if self._stream_thread is not None:\n                threads.append(self._stream_thread)\n",
+   "new": "",
    "command": "python3 -m unittest tests.test_client_http",
    "note": "C205: join waits for the POST readers only"
   },
