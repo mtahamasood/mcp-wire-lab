@@ -4,13 +4,14 @@ Draft, not yet reviewed (D17). One sitting of about 3 to 4 hours, split by lesso
 You write every answer, mark and score by hand. The agent never edits your words: it adds one
 line under an answer in the places marked `Agent verdict:`, after you have answered.
 
-Suggested split (about 3.5 hours):
+Suggested split (about 3.5 to 4 hours):
 
 | Part | What | Time |
 |---|---|---|
 | 1 | Decisions A23 onward: accept or overrule | 25 min |
 | 2 | Lessons 01 to 07: follow each, fill its rubric (part 3), mark its J rows (part 2) | 7 x 15-20 min |
 | 3 | The combined learning check (part 4) | 60 min |
+| 4 | Open items and accepted limits (part 5) | 10 min |
 
 Where a part says "mark", write `pass` or `fail` (decisions: `accept` or `overrule`) and your
 initials and date. A comment is welcome on any row; a fail or an overrule needs one.
@@ -19,8 +20,10 @@ initials and date. A comment is welcome on any row; a fail or an overrule needs 
 
 Source: `audits/autonomous-decisions.md`. A1 to A22 are already approved (owner review section
 of that file). Overrule means: say what you want instead; the agent writes the register row.
-Rows A51 and A52 are on unmerged branches and merge before the sitting; the one-liners below
-are read from those branches.
+All rows below are on `main`; each one-liner is read from its row in that file, where the reason,
+confidence, risk and way back are in full. The records sweep of 2026-12-11 (register row, phase 8
+D14) names every closed record corrected in place during the phase; it is a register row, not an
+A row, so it has no place to accept here. A45 and A46 below were among the rows it corrected.
 
 | Id | Decision, one line | Accept / overrule | Comment |
 |---|---|---|---|
@@ -46,14 +49,15 @@ are read from those branches.
 | A42 | Batch approval calls: `sdk` citation root pinned by lockfile, `wire-lab-sdk` identity, discovery first with no fallback, bind address from `PORT`. | | |
 | A43 | Lean build of phases 5 to 7: tests for every C row and the gate on every merge kept; red-run evidence, mutation and review dropped. | | |
 | A44 | Phase 5 merged and closed (`lesson-05`); three builder departures accepted. | | |
-| A45 | Phase 6 merged and closed (`lesson-06`); large-write test bound widened, reader unchanged; `SdkClientTest` setup flake left open. | | |
-| A46 | Phase 7 merged and closed (`lesson-07`); SDK `server-tour` race fixed in the client, the SDK's missing `Mcp-Method` on cancel documented, not patched. | | |
-| A47 | Phase 8 spec calls: tests-first returns (LP7 off), phase 08 joins G12 only at close, CI artifact holds only `trace.jsonl` and `stderr.txt`, kept 7 days, on failure. | | |
+| A45 | Phase 6 merged and closed (`lesson-06`); large-write test bound widened, reader unchanged; `SdkClientTest` setup flake left open then, closed later by phase 8 D4 (SDK tour race fixed, flake gone in 10 loaded runs). | | |
+| A46 | Phase 7 merged and closed (`lesson-07`); SDK `server-tour` race fixed in the client, the SDK's missing `Mcp-Method` on cancel documented, not patched; the `SdkClientTest` flake is closed by D4 as in A45. | | |
+| A47 | Phase 8 spec calls: tests-first returns (LP7 off), phase 08 joins G12 only at close, new mechanical checks make Stages C and E binary, learner walkers on Sonnet, CI artifact holds only `trace.jsonl` and `stderr.txt`, kept 7 days, on failure. | | |
 | A48 | Stage A build: SDK tour race fixed by delaying a response one microtask in `clients/sdk/src/order.ts`; `gate.sh --list`; SIGINT-then-kill for the test tap. | | |
 | A49 | Stage B: the tap records `http-end` by client for an abandoned non-stream exchange too (extends phase 7 D1). Flagged for this sitting. | | |
 | A50 | Stage A flakes: where Streamable HTTP guarantees no order, the raw client waits for what it depends on; no test accepts both orders, the tap is unchanged. | | |
-| A51 (on branch, merging) | Cancel-step race: the cancelled `trigger-long-running-operation` call becomes `duration` 4, `steps` 2 in the raw and both SDK tours, so the cancel has 2 s before the tool ends; frame counts and walkthrough frame numbers unchanged, tours run about 3 s longer (HTTP 1.3 to 2.7 s). Medium confidence; changes what the tours teach about timing. Flagged for this sitting. (Branch `phase-08-fix-fl5`.) | | |
-| A52 (on branch, merging) | Heavy runs on the shared machine go through `tools/heavy.py`, a stdlib queue with priorities and a status view in front of one `flock` per clone; `scripts/gate.sh` runs G1-G3 unlocked, then re-locks itself and cleans up its `runs/` entries; `mutate.py` follows in a part B. High confidence; development tooling only. (Branch `phase-08-heavy-lock`.) | | |
+| A51 | Cancel-step race (P8-FL-5): the cancelled `trigger-long-running-operation` call becomes `duration` 4, `steps` 2 in the raw tour (the 2026 tour inherits it) and both SDK tours, so the cancel has 2 s before the tool ends; frame counts (41, 74, 77) and walkthrough frame numbers unchanged, stdio tours about 3 s longer, the HTTP tours 1.3 to 2.7 s; no tour accepts a late reply. Medium confidence; changes what the tours teach about timing (a 4 s call). Flagged for this sitting. | | |
+| A52 | Heavy runs on the shared machine (P8-OPS-1 to P8-OPS-4): `tools/heavy.py`, a stdlib queue with priorities and a status view in front of one `flock` per clone (shared by every worktree); `scripts/gate.sh` runs G1-G3 unlocked, then re-locks itself and cleans up the `runs/` entries it made; `tools/mutate.py` (part B) makes its setup checks first, then re-runs itself under `heavy.py`, with `--check` for the checks alone. Departs from phase 8 D8's wording: a mutant whose text is missing or ambiguous refuses the whole run with exit 2 before anything is queued, not one error row and exit 1. High confidence; development tooling only. | | |
+| A53 | Mutation re-runs past RP6's cap (one run per mutants file plus one re-run after its survivors): phase 8 and phase 7 each re-ran the ids a review finding or a load-affected verdict touched (one verdict changed, `p8-httpwire-receivers-not-discarded` killed to equivalent), all under the shared lock; the work did not stop at the cap because an unverified finding is a claim the report cannot make (RP3). Medium confidence. Overrule means dropping the re-run rows from the two mutation reports and keeping first-run verdicts. | | |
 
 Overall comment on part 1:
 
@@ -102,7 +106,7 @@ teaches.
 | Row | Question | Evidence | Procedure | Pass | Verdict |
 | --- | --- | --- | --- | --- | --- |
 | J1 | Can you say what each 2025 message became in the new era (discovery, per-request envelope, input requests in results, subscriptions, tasks)? | `docs/walkthrough/06-era-2026.md`, a fresh `scripts/record.sh --client tour-2026` trace, the era diff | Read the walkthrough, then explain each change from the trace alone | Your account matches the walkthrough and the cited spec text | |
-| J2 | Does the Era choice section make clear what pins a connection's era? | Lesson 06's era-choice text, the cited source lines | Read it, then open the cited lines | The lines say what the text claims; you can state the rule in your own words | |
+| J2 | Does the source tour's era choice make clear what pins a connection's era? | The era choice in the source tour (`docs/walkthrough/06-era-2026.md`, `## source-tour`) and lesson 06's *Read the source*, with the cited source lines | Read it, then open the cited lines | The lines say what the text claims; you can state the rule in your own words | |
 | J3 | Does the tasks run (reduced) teach tasks as an extension without overclaiming? | Lesson 06's tasks section and its Accepted limits | Read both | The lesson says what is not shown; you can say what a task is and how it is polled | |
 | J4 | Does the SDK side of the era (`docs/walkthrough/06-sdk-2026.md`) explain the differences from the raw client honestly? | That walkthrough, a fresh SDK 2026 trace | Compare with the raw 2026 trace | Each difference is explained and the SDK gap it names is real | |
 
@@ -245,7 +249,23 @@ Agent verdict (one line, agent only):
 
 Fault, model answer and verdict (the agent fills this in only after you have answered):
 
-## 5. Close
+## 5. Open items and accepted limits
+
+Not decisions to accept or overrule, but things the project leaves as they are. Read them; write
+`agree` or `object` and a comment if you object. Full texts: Accepted limits in
+`specs/phases/08-final-pass/validation.md` and `audits/final-pass-review.md`.
+
+| Id | What is left | Agree / object | Comment |
+|---|---|---|---|
+| P8-FL-7 | A reply to a server request written by a handler thread at the moment the session closes can start its reader after the wire took its list, so it can print late as the program exits; a window of microseconds, never seen in a run. | | |
+| P8-MU-8 | The raw client cannot hang up a close-delimited event stream (neither `Content-Length` nor chunking): after close, a GET stream reader may still run. The tap and the pinned server never produce one, so lessons and tours are unaffected. | | |
+| P8-OPS-1 to P8-OPS-4 | Fixed by A52 (the lock, its queue and priorities, G1-G3 before queuing and the `runs/` cleanup, the status view); listed so you can see what A52 answers. | | |
+| P8-OPS-5 | A process a command leaves running with the lock's descriptor (a shell `&` job) keeps the lock after the command ends, as with `flock(1)`; `heavy.py status` now says so. | | |
+| P8-OPS-6 | A signal to `heavy.py` in the few microseconds after its command starts stops `heavy.py` without reaching the command. | | |
+| `tap --http` leak | Under `tap --http` the real server gets nothing on stdin, so a tap killed with SIGKILL leaves it running. Fixing it changes `tap/http.py`, which the phase 7 mutation run covers, so it needs your decision and a re-run of `audits/mutants/phase-07.json`. | | |
+| Lesson 06 nit | Optional: lesson 06 has no section called "Era choice"; the era choice is read in the walkthrough's source tour, and J2 above now says so. Say whether the lesson should name it. | | |
+
+## 6. Close
 
 - Total time spent:
 - Anything the pack asked that you could not answer, or that was unclear:
