@@ -107,6 +107,9 @@ named in their own `validation.md`; D10 reviews phases 3–7.
 | C203 | Stage A follow-up (P8-FL-3). Phase 7: after a POST that carries no request (a notification, a reply to the server, a junk line), the raw client's next POST waits (up to `CONNECT_TIMEOUT`) for its answer (`202` or an error status), so the server takes them in the order written and `ping` cannot overtake `initialized`; a request's answer, which may be a long stream, is still never waited for. The choice is register row A50 in `audits/autonomous-decisions.md` | `tests/test_client_http.py::HttpWireTest::test_next_post_waits_for_a_notifications_202`, `tests/test_client_http.py::HttpWireTest::test_posts_leave_in_write_order` | yes (the pre-fix wire fails the first: recorded in the commit message) |
 | C204 | Stage A follow-up (P8-FL-4). Phase 7: `manual --url` reports the server's refusal of a junk line (`POST failed: HTTP 400`) even when the junk line is the last one typed and the refusal comes late; before, the session could close first and the refusal was dropped, which made lesson 07's junk-line block exit 1 | `tests/test_client_http.py::HttpModesTest::test_manual_reports_a_late_refusal_before_closing` | yes (the pre-fix wire fails it: recorded in the commit message) |
 | C205 | Stage A follow-up (P8-FL-6). Phase 7: closing an HTTP session waits (up to the session's grace) for the threads reading responses to end, so none is still printing when the program exits (an exit with one still printing aborted the interpreter: exit 134, "could not acquire lock for <stdout> at interpreter shutdown") | `tests/test_client_http.py::HttpStreamTest::test_close_waits_for_the_receivers` | yes (the pre-fix close fails it: recorded in the commit message) |
+| C206 | Stage A follow-up (P8-FL-5). Phases 2, 5, 6: each stdio tour (raw and SDK, 2025 and 2026; `client/tour.py`, which the 2026 tour inherits, and `clients/sdk/src/tour.ts` and `era.ts`) cancels its long-running call after the first progress notification arrives, and the cancelled call takes 4 s in 2 steps, so the cancel has 2 s to reach the server before the tool's second step ends (it had 0.5 s). A cancel that arrives 700 ms late (`tap --delay c2s:700`) still reaches the server first: the trace holds no reply to the cancelled request, the cancelled request's arguments are `duration` 4 and `steps` 2, and the tour exits 0; the raw tours print no `late reply`, and each SDK tour prints exactly one `sdk:` error (the late progress of the cancelled call; a late result would be a second). The frame counts do not change (the call still sends two progress notifications). The same tours over HTTP use the same call and take 1.3 to 2.7 s longer, with the same counts. The choice is register row A51 in `audits/autonomous-decisions.md` | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` | yes (the pre-fix tours fail it, all four: recorded in the commit message; a call of `duration` 2 fails the arguments check, all four) |
+| C207 | Stage A follow-up (P8-FL-5). The HTTP upstream of the tap's tests exits when the process that started it is gone, so a test run that is killed leaves no upstream listening (the tap starts it with nothing on stdin, so it never saw the tap's end); a parent that dies while the fake starts is seen when the parent names itself in `FAKE_PARENT_PID` (the tap does not, so for a tap-started fake that window stays: about 60-100 ms here at light load (the interpreter's start and the fake's imports, measured in the round-2 review), more under load) | `tests/test_fake_servers.py::OrphanTest::test_http_upstream_exits_when_its_parent_is_killed`, `tests/test_fake_servers.py::OrphanTest::test_http_upstream_exits_when_its_parent_dies_while_it_starts` | not claim code (RP3) |
+| C222 | Stage A follow-up (a flake seen in a gate run: `HttpStreamTest.test_get_stream_delivers_requests_and_notifications` errored with `RuntimeError: cannot join thread before it is started`). Phase 7: a response reader (or the GET stream's thread) is registered and started together, under the wire's lock, so `HttpWire.join`, which takes its list under that lock, never holds a thread that is not started and still waits for every reader (C205 keeps its guarantee); before, the reader was registered and the lock released before `start()`, and a `close` in between raised | `tests/test_client_http.py::HttpStreamTest::test_join_does_not_see_a_receiver_that_is_not_started`, `tests/test_client_http.py::HttpStreamTest::test_join_does_not_see_a_stream_thread_that_is_not_started` | yes (the pre-fix wire fails both: recorded in the commit message) |
 
 ## E. Not-done conditions
 
@@ -155,10 +158,16 @@ it is outside the count.
   microtask late; both eras and both transports), not the plan's suspect. Test: C3,
   `clients/sdk/test/order.test.ts`, recorded red before the fix in the commit message of
   `9f88c27`. Walkthrough 05 gained a "Dispatch order" note. The wrapper is register row A48 (1).
-  *Open:* the 20 consecutive `sdk-tour` recordings under the same load with 0 failures, and
-  whether the `SdkClientTest` setup flake (A45) appeared, are not recorded in any committed
-  file or commit message. The three CI runs passed, but that is not the stress evidence D4 asks
-  for. The 20-recording run has to be made and entered here before phase 8 closes.
+  Stress evidence, measured 2026-12-11 on `b925d04` (`main`, which holds the fix) with node
+  24.22.0, under four busy processes (`python3 -c 'while True: pass'`, four times, on a 4-CPU
+  machine; `stress` is not installed), kept running for the whole measurement: 20 consecutive
+  `scripts/record.sh --client sdk-tour` recordings, 20 passed and 0 failed; then 20 consecutive
+  `sdk-tour-2026` recordings (the other recording the measurement implicated), 20 passed and 0
+  failed. The 1-minute load average rose from 1.1 to 3.9 during the first 20 and stayed between
+  3.9 and 5.3 after. The `SdkClientTest` setup flake (A45) did not appear: the class
+  (`python3 -m unittest tests.test_e2e.SdkClientTest`, whose `setUpClass` records four tours)
+  was then run 10 times under the same load, 10 passed. The flake is closed by this result
+  (D14); A45 and A46 are corrected to say so.
 - D3, D5, D6 failing runs: C1 red before each part (`9bda78c`), C2 and C4 red against the old
   `ci.yml` and `gate.sh` (`bf04eab`), the new leak test red before the fix (`e211e4f`); C5's
   failing run is made by planting the leak, since `record.sh --http` did not leak (A48 (4)).
@@ -181,6 +190,21 @@ review findings P8-MU-1 to P8-MU-7 are in `audits/final-pass-review.md`.
   The cause is not recorded (the tool keeps only the `ERROR:` line, not the traceback). 50 runs of
   it under `stress` with the tracebacks kept have to be made and entered here before phase 8
   closes, or the owner accepts it as a CI flake.
+
+### Stage E — records sweep (D14)
+
+Closed records corrected in place, wording only, under register row 2026-11-14 (phase 8 final
+pass; learning check superseded) and register row 2026-10-21 (learning check run by an agent):
+phase 2 (friction note says applied; learning check marked superseded), phase 3, 4, 5 and 6
+(learning check marked superseded), phase 7 (Result's first paragraph says B2, C and D were built
+later; learning check marked superseded and no longer names a missing branch). Phase 6's mutation
+line already pointed to `audits/mutation-final-pass.md`. Tip commit of `learning-check-02-fault`:
+`7f2c697dedd638c9abb39a0747f2fed4b9325f03`, one commit on `main`'s `2eb7a00`, one line changed
+(`client/session.py`, `Session.cancel`: `requestId` is `pending.id - 1`), which is the only fault
+phase 2's validation file describes. The `SdkClientTest` flake of A45 and A46 is closed by D4's
+result (Stage A, above): the A45 and A46 rows in `audits/autonomous-decisions.md` are corrected in
+place, wording only, under register row 2026-11-14 (phase 8 final pass). The closing register row
+is written at Stage E's close.
 
 ### Accepted limits
 

@@ -259,8 +259,11 @@ class HttpWire(Wire):
         receiver = threading.Thread(target=self._receive, args=(carrier, message, kind, is_init),
                                     daemon=True)
         with self._lock:
+            # Started while registered: `join` takes its list under this lock and a thread not
+            # yet started cannot be joined. The reader's own exit takes the lock too, so it
+            # waits for the registration.
             self._receivers.add(receiver)
-        receiver.start()
+            receiver.start()
         if kind != "request":
             receiver.join(CONNECT_TIMEOUT)
 
@@ -430,8 +433,10 @@ class HttpWire(Wire):
                 with self._lock:
                     self._carriers.discard(carrier)
 
-        self._stream_thread = threading.Thread(target=run, daemon=True)
-        self._stream_thread.start()
+        stream = threading.Thread(target=run, daemon=True)
+        with self._lock:  # assigned and started together, as the POST readers are
+            self._stream_thread = stream
+            stream.start()
         ready.wait(timeout)
         return status[0] if status else None
 
@@ -440,8 +445,10 @@ class HttpWire(Wire):
         return [i for m, i in list(self.server_requests) if m == method]
 
     def wait_stream_end(self, timeout: float) -> None:
-        if self._stream_thread is not None:
-            self._stream_thread.join(timeout)
+        with self._lock:
+            stream = self._stream_thread
+        if stream is not None:
+            stream.join(timeout)
 
     # -- cancelling and closing --------------------------------------------------------
 
@@ -510,8 +517,8 @@ class HttpWire(Wire):
         deadline = time.monotonic() + timeout
         with self._lock:
             threads = list(self._receivers)
-        if self._stream_thread is not None:
-            threads.append(self._stream_thread)
+            if self._stream_thread is not None:
+                threads.append(self._stream_thread)
         for thread in threads:
             thread.join(max(0.0, deadline - time.monotonic()))
 

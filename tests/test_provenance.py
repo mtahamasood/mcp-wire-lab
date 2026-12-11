@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -162,6 +163,63 @@ class ProvenanceTest(unittest.TestCase):
             errors = self.run_on(f"{hashes} D18 — Hidden\n\nNo source.\n")
             self.assertEqual(len(errors), 1, hashes)
             self.assertIn("D18", errors[0])
+
+
+def _result_section(text: str) -> str:
+    head = text.find("## Result")
+    if head < 0:
+        return ""
+    nxt = re.search(r"^## ", text[head + 1 :], re.MULTILINE)
+    return text[head : head + 1 + nxt.start()] if nxt else text[head:]
+
+
+def _closed_phases(root: Path) -> dict[str, str]:
+    """Phase directory name -> Result section, for each phase G1's own parser reads as closed."""
+    found = {}
+    for path in sorted((root / "specs" / "phases").glob("*/validation.md")):
+        result = _result_section(path.read_text(encoding="utf-8"))
+        if check_provenance.STATUS.findall(result) == ["closed"]:
+            found[path.parent.name] = result
+    return found
+
+
+class RecordsSweepTest(unittest.TestCase):
+    """C16 (phase 8 D14): the closed records hold no placeholder, and the owner learning
+    checks of phases 2-7 say they are superseded by phase 8."""
+
+    def test_closed_results_have_no_placeholders(self) -> None:
+        closed = _closed_phases(ROOT)
+        for number in range(1, 8):
+            self.assertTrue(
+                any(name.startswith(f"{number:02d}-") for name in closed),
+                f"phase {number:02d} is not read as closed",
+            )
+        bad = []
+        for name, result in closed.items():
+            flat = " ".join(result.lower().split())
+            for phrase in ("to be filled", "not yet dispositioned"):
+                if phrase in flat:
+                    bad.append(f"{name}: {phrase}")
+        self.assertEqual(bad, [])
+
+    def test_owner_learning_checks_marked_superseded(self) -> None:
+        paths = [
+            ROOT / "specs" / "phases" / d / "validation.md"
+            for d in sorted(p.name for p in (ROOT / "specs" / "phases").iterdir())
+            if re.match(r"0[2-7]-", d)
+        ]
+        self.assertEqual(len(paths), 6)
+        bad = []
+        for path in paths:
+            text = path.read_text(encoding="utf-8")
+            sections = re.split(r"^#{2,3} ", text, flags=re.MULTILINE)
+            checks = [s for s in sections if s.startswith("Owner learning check")]
+            if not checks:
+                bad.append(f"{path.parent.name}: no Owner learning check section")
+            for section in checks:
+                if "superseded by phase 8" not in " ".join(section.lower().split()):
+                    bad.append(f"{path.parent.name}: not marked superseded")
+        self.assertEqual(bad, [])
 
 
 if __name__ == "__main__":
