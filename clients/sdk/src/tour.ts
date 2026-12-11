@@ -19,7 +19,7 @@ const CANCEL_FIRST_WAIT = NOTE_WAIT + (CANCEL_CALL.duration / CANCEL_CALL.steps)
 
 type Progress = { progress: number; total?: number; message?: string };
 
-class Tour {
+export class Tour {
   readonly steps: Steps;
   readonly lab: Lab;
   readonly client: Client;
