@@ -241,7 +241,8 @@ ready. Work in your main checkout (the one that has `vendor/` and `clients/sdk/n
 built, as for the lessons); no other worktree holds the branch. Check it out with
 `git switch learning-check-final`, run the test suite with
 `python3 -m unittest discover -s tests -t .`, and record a fresh trace of a tour or fixture of
-your choice, for example `scripts/record.sh --client tour pack-debug`. When you have answered,
+your choice, for example `scripts/record.sh --client tour pack-debug` (lesson 02's tour) or
+`scripts/record.sh --client server-tour pack-debug` (lesson 03's). When you have answered,
 `git switch main` takes you back. Work from the test output and the
 trace only. Do not use `git diff` or `git log -p`, and skip any walkthrough note a failing test
 prints. Say what is wrong, what in the output and trace shows it, where in the code the cause
