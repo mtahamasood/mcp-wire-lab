@@ -1,0 +1,2134 @@
+{
+ "links": [
+  "vendor",
+  "clients/sdk/node_modules"
+ ],
+ "mutants": [
+  {
+   "id": "p8-mutate-count-zero-ok",
+   "file": "tools/mutate.py",
+   "old": "if count != 1:",
+   "new": "if count == 0:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a text that occurs several times is applied, not an error"
+  },
+  {
+   "id": "p8-mutate-count-many-ok",
+   "file": "tools/mutate.py",
+   "old": "if count != 1:",
+   "new": "if count > 1:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a text that occurs zero times is run unchanged, not an error"
+  },
+  {
+   "id": "p8-mutate-replace-first",
+   "file": "tools/mutate.py",
+   "old": "before.replace(mutant[\"old\"].encode(), mutant[\"new\"].encode())",
+   "new": "before.replace(mutant[\"old\"].encode(), mutant[\"new\"].encode(), 1)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: only the first occurrence is replaced",
+   "equivalent": "the replacement runs only when the text occurs exactly once, so replacing the first occurrence and replacing all of them are the same edit"
+  },
+  {
+   "id": "p8-mutate-real-tree",
+   "file": "tools/mutate.py",
+   "old": "target = copy / mutant[\"file\"]",
+   "new": "target = root / mutant[\"file\"]",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the mutant is written to the real tree, not the copy"
+  },
+  {
+   "id": "p8-mutate-run-cwd",
+   "file": "tools/mutate.py",
+   "old": "        cwd=cwd,\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the command runs in the caller's directory, not in the copy"
+  },
+  {
+   "id": "p8-mutate-no-restore",
+   "file": "tools/mutate.py",
+   "old": "    finally:\n        target.write_bytes(before)\n",
+   "new": "    finally:\n        pass\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the file is not restored after the command"
+  },
+  {
+   "id": "p8-mutate-cmp-skipped",
+   "file": "tools/mutate.py",
+   "old": "if not filecmp.cmp(target, original, shallow=False):",
+   "new": "if False:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the byte comparison is never made"
+  },
+  {
+   "id": "p8-mutate-cmp-inverted",
+   "file": "tools/mutate.py",
+   "old": "if not filecmp.cmp(target, original, shallow=False):",
+   "new": "if filecmp.cmp(target, original, shallow=False):",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a restored file is reported as not restored"
+  },
+  {
+   "id": "p8-mutate-cmp-shallow",
+   "file": "tools/mutate.py",
+   "old": "filecmp.cmp(target, original, shallow=False)",
+   "new": "filecmp.cmp(target, original, shallow=True)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the comparison trusts size and mtime",
+   "equivalent": "shallow=True compares os.stat signatures first and falls back to the bytes when they differ; the restore has just rewritten the target, so its mtime differs from the original's and the bytes are compared anyway; only a rewrite with the same size in the same clock tick of the filesystem would be trusted, and that cannot happen after write_bytes"
+  },
+  {
+   "id": "p8-mutate-mismatch-continues",
+   "file": "tools/mutate.py",
+   "old": "raise SetupError(f\"NOT restored: {mutant['file']} differs from the original; run stopped\")",
+   "new": "print(f\"NOT restored: {mutant['file']} differs from the original\", file=sys.stderr)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a mismatch is printed and the run goes on"
+  },
+  {
+   "id": "p8-mutate-restore-silent",
+   "file": "tools/mutate.py",
+   "old": "    print(f\"mutate: {mutant['id']}: restored byte-identical\", file=sys.stderr)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the restore is not reported"
+  },
+  {
+   "id": "p8-mutate-root-runs-unchecked",
+   "file": "tools/mutate.py",
+   "old": "found = leftovers(root / \"runs\")\n    if found:",
+   "new": "found = leftovers(root / \"runs\")\n    if False:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: an entry in the real runs/ does not stop the run"
+  },
+  {
+   "id": "p8-mutate-root-runs-wrong-dir",
+   "file": "tools/mutate.py",
+   "old": "found = leftovers(root / \"runs\")",
+   "new": "found = leftovers(root / \"run\")",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the leftover check looks at another folder"
+  },
+  {
+   "id": "p8-mutate-runs-not-emptied",
+   "file": "tools/mutate.py",
+   "old": "    shutil.rmtree(copy / \"runs\", ignore_errors=True)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the copy's runs/ is not emptied before a command"
+  },
+  {
+   "id": "p8-mutate-runs-not-recreated",
+   "file": "tools/mutate.py",
+   "old": "    (copy / \"runs\").mkdir()\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the copy has no runs/ folder for a command to write in"
+  },
+  {
+   "id": "p8-mutate-runs-copy-guard",
+   "file": "tools/mutate.py",
+   "old": "    if found:\n        raise SetupError(f\"runs/ in the copy still has entries",
+   "new": "    if False:\n        raise SetupError(f\"runs/ in the copy still has entries",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the check after emptying the copy's runs/ is off",
+   "equivalent": "the check follows rmtree and mkdir of the same folder, so it can find an entry only if another process writes there in between; the copy is private and no command runs then"
+  },
+  {
+   "id": "p8-mutate-runs-copy-guard-setup",
+   "file": "tools/mutate.py",
+   "old": "            if found:\n                raise SetupError(f\"runs/ in the copy has leftovers",
+   "new": "            if False:\n                raise SetupError(f\"runs/ in the copy has leftovers",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the check of runs/ right after the copy is made is off",
+   "equivalent": "the copy holds the root's tracked and untracked files; an entry in the root's runs/ stops the run before the copy is made (the check above it), and the copy does not get an entry the root lacks"
+  },
+  {
+   "id": "p8-mutate-baseline-runs-not-emptied",
+   "file": "tools/mutate.py",
+   "old": "                fresh_runs(copy)\n                code, _, _ = run_command(command, copy, timeout)",
+   "new": "                code, _, _ = run_command(command, copy, timeout)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a baseline command starts with the previous baseline's recordings"
+  },
+  {
+   "id": "p8-mutate-baseline-every-mutant",
+   "file": "tools/mutate.py",
+   "old": "for command in dict.fromkeys(m[\"command\"] for m in mutants):",
+   "new": "for command in [m[\"command\"] for m in mutants]:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the baseline runs once per mutant, not once per distinct command"
+  },
+  {
+   "id": "p8-mutate-baseline-red-ignored",
+   "file": "tools/mutate.py",
+   "old": "if code != 0:\n                    why =",
+   "new": "if code is None:\n                    why =",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a red baseline stops the run only on a timeout"
+  },
+  {
+   "id": "p8-mutate-signal-not-killed",
+   "file": "tools/mutate.py",
+   "old": "    elif code != 0:\n",
+   "new": "    elif code is not None and code > 0:\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a command killed by a signal (negative exit) is not a kill"
+  },
+  {
+   "id": "p8-mutate-timeout-not-reported",
+   "file": "tools/mutate.py",
+   "old": "    if code is None:\n        result, detail =",
+   "new": "    if False:\n        result, detail =",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a timeout is reported as a plain kill"
+  },
+  {
+   "id": "p8-mutate-equivalent-ignored",
+   "file": "tools/mutate.py",
+   "old": "    elif reason:\n",
+   "new": "    elif False:\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a signed mutant that survives is a survivor"
+  },
+  {
+   "id": "p8-mutate-equivalent-killed-unsaid",
+   "file": "tools/mutate.py",
+   "old": "    if reason and result.startswith(\"killed\"):",
+   "new": "    if False:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a signed mutant that is killed does not say so"
+  },
+  {
+   "id": "p8-mutate-exit-always-zero",
+   "file": "tools/mutate.py",
+   "old": "return 0 if survived == 0 and errors == 0 else 1",
+   "new": "return 0",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the exit is 0 whatever the verdicts"
+  },
+  {
+   "id": "p8-mutate-exit-survivors-only",
+   "file": "tools/mutate.py",
+   "old": "return 0 if survived == 0 and errors == 0 else 1",
+   "new": "return 0 if survived == 0 else 1",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: an error does not fail the run"
+  },
+  {
+   "id": "p8-mutate-exit-errors-only",
+   "file": "tools/mutate.py",
+   "old": "return 0 if survived == 0 and errors == 0 else 1",
+   "new": "return 0 if errors == 0 else 1",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a survivor does not fail the run"
+  },
+  {
+   "id": "p8-mutate-count-killed",
+   "file": "tools/mutate.py",
+   "old": "killed = sum(r[2].startswith(\"killed\") for r in rows)",
+   "new": "killed = sum(r[2] == \"killed\" for r in rows)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: a timeout kill is not counted as killed"
+  },
+  {
+   "id": "p8-mutate-count-equivalent",
+   "file": "tools/mutate.py",
+   "old": "equivalent = sum(r[2] == \"equivalent\" for r in rows)",
+   "new": "equivalent = sum(r[2] == \"survived\" for r in rows)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: equivalent mutants are not counted"
+  },
+  {
+   "id": "p8-mutate-error-row-runs",
+   "file": "tools/mutate.py",
+   "old": "return \"error\", 0.0, f\"old text occurs {count} times, need exactly 1\"",
+   "new": "return \"survived\", 0.0, f\"old text occurs {count} times, need exactly 1\"",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: an ambiguous text is reported as a survivor"
+  },
+  {
+   "id": "p8-mutate-failing-tests-lost",
+   "file": "tools/mutate.py",
+   "old": "stderr=subprocess.STDOUT,",
+   "new": "stderr=subprocess.DEVNULL,",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C6: the command's stderr, where unittest prints its failures, is dropped"
+  },
+  {
+   "id": "p8-mutate-copy-no-untracked",
+   "file": "tools/mutate.py",
+   "old": "\"--cached\", \"--others\", \"--exclude-standard\"",
+   "new": "\"--cached\", \"--exclude-standard\"",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a new file that git does not track yet is not copied"
+  },
+  {
+   "id": "p8-mutate-copy-no-tracked",
+   "file": "tools/mutate.py",
+   "old": "\"--cached\", \"--others\", \"--exclude-standard\"",
+   "new": "\"--others\", \"--exclude-standard\"",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a tracked file is not copied"
+  },
+  {
+   "id": "p8-mutate-copy-ignored",
+   "file": "tools/mutate.py",
+   "old": "\"--cached\", \"--others\", \"--exclude-standard\"",
+   "new": "\"--cached\", \"--others\"",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: ignored files (run output, caches) are copied"
+  },
+  {
+   "id": "p8-mutate-copy-walk-always",
+   "file": "tools/mutate.py",
+   "old": "if done.returncode == 0 and (root / \".git\").exists():",
+   "new": "if False:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a git repository is copied by a plain walk"
+  },
+  {
+   "id": "p8-mutate-copy-git-subdir",
+   "file": "tools/mutate.py",
+   "old": "if done.returncode == 0 and (root / \".git\").exists():",
+   "new": "if done.returncode == 0:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a folder inside a repository, not its root, is copied by the repository's file list"
+  },
+  {
+   "id": "p8-mutate-copy-walk-git",
+   "file": "tools/mutate.py",
+   "old": "if d not in (\".git\", \"__pycache__\", \"runs\")]",
+   "new": "if d not in (\"__pycache__\", \"runs\")]",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a plain walk copies .git"
+  },
+  {
+   "id": "p8-mutate-copy-walk-pycache",
+   "file": "tools/mutate.py",
+   "old": "if d not in (\".git\", \"__pycache__\", \"runs\")]",
+   "new": "if d not in (\".git\", \"runs\")]",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a plain walk copies __pycache__"
+  },
+  {
+   "id": "p8-mutate-copy-walk-runs",
+   "file": "tools/mutate.py",
+   "old": "if d not in (\".git\", \"__pycache__\", \"runs\")]",
+   "new": "if d not in (\".git\", \"__pycache__\")]",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a plain walk copies runs/",
+   "equivalent": "a runs/ with entries stops the run before the copy is made, and an empty one has nothing to copy; fresh_runs recreates it either way"
+  },
+  {
+   "id": "p8-mutate-copy-empty-name",
+   "file": "tools/mutate.py",
+   "old": "if n]",
+   "new": "if True]",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: the empty name after git's last NUL is kept",
+   "equivalent": "the empty name joins to the root itself, which is not a file, so make_copy skips it"
+  },
+  {
+   "id": "p8-mutate-copy-unsorted",
+   "file": "tools/mutate.py",
+   "old": "return sorted(set(names))",
+   "new": "return names",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: the file list is not sorted or de-duplicated",
+   "equivalent": "the list only drives copying; a file named twice is copied twice to the same place, and the order does not matter"
+  },
+  {
+   "id": "p8-mutate-copy-broken-symlink",
+   "file": "tools/mutate.py",
+   "old": "if not src.is_file() or src.is_symlink() and not src.exists():",
+   "new": "if not src.is_file():",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a broken symlink is no longer skipped explicitly",
+   "equivalent": "a broken symlink is not a file (is_file follows it), so the first clause already skips what the second names"
+  },
+  {
+   "id": "p8-mutate-copy-copy2",
+   "file": "tools/mutate.py",
+   "old": "shutil.copy2(src, target)",
+   "new": "shutil.copy(src, target)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: modification times are not kept",
+   "equivalent": "nothing reads the copy's mtimes: the restore comparison is byte for byte (shallow=False) and bytecode is not written (PYTHONDONTWRITEBYTECODE)"
+  },
+  {
+   "id": "p8-mutate-link-copied",
+   "file": "tools/mutate.py",
+   "old": "        if any(name == x or name.startswith(x + \"/\") for x in linked):\n            continue\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a linked path is copied and then linked over it"
+  },
+  {
+   "id": "p8-mutate-link-prefix",
+   "file": "tools/mutate.py",
+   "old": "name.startswith(x + \"/\")",
+   "new": "name.startswith(x)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a sibling whose name starts with a linked path's is skipped too"
+  },
+  {
+   "id": "p8-mutate-link-exact",
+   "file": "tools/mutate.py",
+   "old": "name == x or name.startswith",
+   "new": "name.startswith",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a file named exactly as a linked path is copied",
+   "equivalent": "a linked path is a directory or a gitlink, for which make_copy's is_file test already skips the exact name"
+  },
+  {
+   "id": "p8-mutate-link-missing-ok",
+   "file": "tools/mutate.py",
+   "old": "        if not src.exists():\n            raise SetupError(f\"link path does not exist",
+   "new": "        if False:\n            raise SetupError(f\"link path does not exist",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a link to a path that does not exist is made without a word"
+  },
+  {
+   "id": "p8-mutate-link-relative",
+   "file": "tools/mutate.py",
+   "old": "symlink_to(src.resolve())",
+   "new": "symlink_to(src)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: the link target is not resolved",
+   "equivalent": "main resolves --root before anything is copied, so root / x is already absolute and src.resolve() differs only if x is itself a symlink, which the link still follows"
+  },
+  {
+   "id": "p8-mutate-env-bytecode",
+   "file": "tools/mutate.py",
+   "old": "\"PYTHONDONTWRITEBYTECODE\": \"1\"",
+   "new": "\"PYTHONDONTWRITEBYTECODE\": \"0\"",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: the command may write bytecode into the copy"
+  },
+  {
+   "id": "p8-mutate-env-dropped",
+   "file": "tools/mutate.py",
+   "old": "        \"PYTHONDONTWRITEBYTECODE\": \"1\",\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: the command runs with the caller's environment unchanged"
+  },
+  {
+   "id": "p8-mutate-shlex",
+   "file": "tools/mutate.py",
+   "old": "shlex.split(command)",
+   "new": "command.split()",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: the command is split at every space, quotes and all"
+  },
+  {
+   "id": "p8-mutate-stdin",
+   "file": "tools/mutate.py",
+   "old": "        stdin=subprocess.DEVNULL,\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: the command inherits the tool's stdin"
+  },
+  {
+   "id": "p8-mutate-decode-strict",
+   "file": "tools/mutate.py",
+   "old": ".decode(errors=\"replace\")",
+   "new": ".decode()",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: output that is not UTF-8 stops the tool"
+  },
+  {
+   "id": "p8-mutate-no-new-session",
+   "file": "tools/mutate.py",
+   "old": "        start_new_session=True,\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: the command is not the leader of a group of its own, so the group kill finds no group and the timeout does not end the command"
+  },
+  {
+   "id": "p8-mutate-kill-leader-only",
+   "file": "tools/mutate.py",
+   "old": "os.killpg(proc.pid, signal.SIGKILL)",
+   "new": "proc.kill()",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: the group is not killed by a signal, only the command is; a member that cleared its environment of the tag (env -i) is left to the scan of /proc, which a member that keeps forking its successor can outrun",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-group-kill-dropped",
+   "file": "tools/mutate.py",
+   "old": "                os.killpg(proc.pid, signal.SIGKILL)\n",
+   "new": "                pass\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: the group is never sent a signal; only the scan of /proc kills what the command started",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-group-kill-timeout-only",
+   "file": "tools/mutate.py",
+   "old": "            try:\n                # One signal",
+   "new": "            try:\n                if code is not None:\n                    raise ProcessLookupError\n                # One signal",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: the group is killed by signal only on a timeout, not after a command that ended by itself",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-group-gone-raises",
+   "file": "tools/mutate.py",
+   "old": "except (ProcessLookupError, PermissionError):",
+   "new": "except KeyError:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: an empty group (a command that ended and left nothing) raises out of run_command",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-group-denied-raises",
+   "file": "tools/mutate.py",
+   "old": "except (ProcessLookupError, PermissionError):",
+   "new": "except ProcessLookupError:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: a group kill that is refused (the group id taken by another user's group) raises out of run_command",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-leader-kill-dropped",
+   "file": "tools/mutate.py",
+   "old": "            proc.kill()\n            proc.wait()\n",
+   "new": "            proc.wait()\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "R3-1: the timeout rests on the group kill alone: when it finds no group, the tool waits for the command to end by itself",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-timeout-default",
+   "file": "tools/mutate.py",
+   "old": "return float(mutant.get(\"timeout\", default))",
+   "new": "return default",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a mutant's own timeout is ignored"
+  },
+  {
+   "id": "p8-mutate-timeout-flag",
+   "file": "tools/mutate.py",
+   "old": "timeout = float(value)",
+   "new": "timeout = DEFAULT_TIMEOUT",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: --timeout is ignored"
+  },
+  {
+   "id": "p8-mutate-timeout-bool",
+   "file": "tools/mutate.py",
+   "old": "isinstance(t, bool) or ",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a timeout of true is accepted (and means 1 second)"
+  },
+  {
+   "id": "p8-mutate-timeout-text",
+   "file": "tools/mutate.py",
+   "old": "not isinstance(t, int | float) or ",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a timeout given as text is accepted and silently becomes the default"
+  },
+  {
+   "id": "p8-mutate-timeout-zero",
+   "file": "tools/mutate.py",
+   "old": "not 0 < t < math.inf",
+   "new": "not 0 <= t < math.inf",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: a timeout of 0 is accepted"
+  },
+  {
+   "id": "p8-mutate-timeout-inf",
+   "file": "tools/mutate.py",
+   "old": "not 0 < t < math.inf",
+   "new": "not 0 < t",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "D8: an infinite (or NaN) timeout is accepted"
+  },
+  {
+   "id": "p8-mutate-session-dropped",
+   "file": "tools/mutate.py",
+   "old": "kill_tagged(tag, proc.pid)",
+   "new": "kill_tagged(tag, -1)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: the command's session is not searched (a child that cleared the tag and left the group survives)",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-session-skipped",
+   "file": "tools/mutate.py",
+   "old": "        if session_of(name) == session:\n            found.append(int(name))\n            continue\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: a process is found by its tag only",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-session-field",
+   "file": "tools/mutate.py",
+   "old": "fields[3]",
+   "new": "fields[2]",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: the process group id is read as the session id",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-session-gone-raises",
+   "file": "tools/mutate.py",
+   "old": "    except OSError:\n        return None\n    return int(fields[3])",
+   "new": "    except OSError:\n        raise\n    return int(fields[3])",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: a process that has gone since the listing stops the tool"
+  },
+  {
+   "id": "p8-order-response-at-once",
+   "file": "clients/sdk/src/order.ts",
+   "old": "    if (isResponse(message)) queueMicrotask(() => handler(message, extra));\n    else handler(message, extra);\n",
+   "new": "    handler(message, extra);\n",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: a response is handed over at once (the pre-fix order)"
+  },
+  {
+   "id": "p8-order-inverted",
+   "file": "clients/sdk/src/order.ts",
+   "old": "    if (isResponse(message)) queueMicrotask(() => handler(message, extra));\n    else handler(message, extra);\n",
+   "new": "    if (!isResponse(message)) queueMicrotask(() => handler(message, extra));\n    else handler(message, extra);\n",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: notifications are late and responses at once"
+  },
+  {
+   "id": "p8-order-all-late",
+   "file": "clients/sdk/src/order.ts",
+   "old": "    if (isResponse(message)) queueMicrotask(() => handler(message, extra));\n    else handler(message, extra);\n",
+   "new": "    queueMicrotask(() => handler(message, extra));\n",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: every message is one microtask late, notifications included (the SDK then adds its own)"
+  },
+  {
+   "id": "p8-order-no-result",
+   "file": "clients/sdk/src/order.ts",
+   "old": "(\"result\" in message || \"error\" in message)",
+   "new": "(\"error\" in message)",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: a result is not a response"
+  },
+  {
+   "id": "p8-order-no-error",
+   "file": "clients/sdk/src/order.ts",
+   "old": "(\"result\" in message || \"error\" in message)",
+   "new": "(\"result\" in message)",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: an error reply is not a response"
+  },
+  {
+   "id": "p8-order-method-test",
+   "file": "clients/sdk/src/order.ts",
+   "old": "return !(\"method\" in message) && (",
+   "new": "return (",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: a message with a method is a response if it also has a result or error",
+   "equivalent": "a JSON-RPC request or notification has no result or error member, and a response has no method, so the method test never decides for a well-formed message; the SDK parses every message against its schema before it reaches onmessage"
+  },
+  {
+   "id": "p8-order-never-a-response",
+   "file": "clients/sdk/src/order.ts",
+   "old": "  return !(\"method\" in message) && (\"result\" in message || \"error\" in message);",
+   "new": "  return false;",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: no message is a response"
+  },
+  {
+   "id": "p8-order-setimmediate",
+   "file": "clients/sdk/src/order.ts",
+   "old": "queueMicrotask(() => handler(message, extra))",
+   "new": "setImmediate(() => handler(message, extra))",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: a response is handed over a macrotask late, not a microtask"
+  },
+  {
+   "id": "p8-order-extra-dropped",
+   "file": "clients/sdk/src/order.ts",
+   "old": "queueMicrotask(() => handler(message, extra))",
+   "new": "queueMicrotask(() => handler(message))",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: a late response loses the transport's second argument"
+  },
+  {
+   "id": "p8-order-extra-dropped-now",
+   "file": "clients/sdk/src/order.ts",
+   "old": "    else handler(message, extra);",
+   "new": "    else handler(message);",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: a notification or request loses the transport's second argument"
+  },
+  {
+   "id": "p8-order-slot-unwrapped",
+   "file": "clients/sdk/src/order.ts",
+   "old": "current = handler === undefined ? undefined : responsesLast(handler);",
+   "new": "current = handler;",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: the handler the SDK sets is stored as it is"
+  },
+  {
+   "id": "p8-order-slot-cleared-wrapped",
+   "file": "clients/sdk/src/order.ts",
+   "old": "current = handler === undefined ? undefined : responsesLast(handler);",
+   "new": "current = responsesLast(handler as OnMessage);",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: a cleared handler is wrapped, so the slot is never empty"
+  },
+  {
+   "id": "p8-order-slot-reads-nothing",
+   "file": "clients/sdk/src/order.ts",
+   "old": "get: () => current,",
+   "new": "get: () => undefined,",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: the slot reads as empty, so a caller that chains the old handler finds none"
+  },
+  {
+   "id": "p8-order-wrapper-recursion",
+   "file": "clients/sdk/src/order.ts",
+   "old": "responsesLast(handler);",
+   "new": "responsesLast((m, e) => current!(m, e));",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: the wrapper calls whatever the slot holds, not the handler it was made for",
+   "timeout": 60
+  },
+  {
+   "id": "p8-order-not-configurable",
+   "file": "clients/sdk/src/order.ts",
+   "old": "    configurable: true,\n",
+   "new": "    configurable: false,\n",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: the slot cannot be redefined",
+   "equivalent": "inWireOrder runs once per transport (clients/sdk/src/client.ts, era.ts) and nothing redefines the slot afterwards; configurable only matters to a second defineProperty"
+  },
+  {
+   "id": "p8-order-not-enumerable",
+   "file": "clients/sdk/src/order.ts",
+   "old": "    enumerable: true,\n",
+   "new": "    enumerable: false,\n",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: the slot is hidden from enumeration",
+   "equivalent": "nothing in the SDK or the lab enumerates a transport's own properties; enumerable only changes Object.keys and spread of the transport"
+  },
+  {
+   "id": "p8-order-returns-copy",
+   "file": "clients/sdk/src/order.ts",
+   "old": "  return transport;\n}",
+   "new": "  return { ...transport };\n}",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/order.test.ts",
+   "note": "C3: the function returns a copy, not the transport it patched"
+  },
+  {
+   "id": "p8-modern-discover-data-or",
+   "file": "client/modern.py",
+   "old": "offered = data.get(\"supported\") if isinstance(data, dict) else data",
+   "new": "offered = (data or {}).get(\"supported\")",
+   "command": "python3 -m unittest tests.test_client_modern",
+   "note": "C24: the old reading of the -32022 data: a list or a string raises AttributeError"
+  },
+  {
+   "id": "p8-modern-discover-data-hidden",
+   "file": "client/modern.py",
+   "old": "offered = data.get(\"supported\") if isinstance(data, dict) else data",
+   "new": "offered = data.get(\"supported\") if isinstance(data, dict) else None",
+   "command": "python3 -m unittest tests.test_client_modern",
+   "note": "C24: data that is not an object is not shown"
+  },
+  {
+   "id": "p8-modern-discover-data-whole",
+   "file": "client/modern.py",
+   "old": "offered = data.get(\"supported\") if isinstance(data, dict) else data",
+   "new": "offered = data if isinstance(data, dict) else data",
+   "command": "python3 -m unittest tests.test_client_modern",
+   "note": "C24: an object's data is shown whole, not its supported member"
+  },
+  {
+   "id": "p8-handlers-params-guard",
+   "file": "client/handlers.py",
+   "old": "        if not isinstance(params, dict):\n",
+   "new": "        if False:\n",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: params that are not an object reach params.get",
+   "equivalent": "the AttributeError of params.get is caught in _respond and answered with the same -32602 under the same id; only the message text differs, and no row specifies it"
+  },
+  {
+   "id": "p8-handlers-params-guard-code",
+   "file": "client/handlers.py",
+   "old": "\"error\": {\"code\": INVALID_PARAMS, \"message\": \"params must be an object\"},",
+   "new": "\"error\": {\"code\": METHOD_NOT_FOUND, \"message\": \"params must be an object\"},",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: params that are not an object get -32601"
+  },
+  {
+   "id": "p8-handlers-params-or",
+   "file": "client/handlers.py",
+   "old": "params = message.get(\"params\") or {}",
+   "new": "params = message.get(\"params\", {})",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: a null params is not an empty object"
+  },
+  {
+   "id": "p8-handlers-respond-attribute",
+   "file": "client/handlers.py",
+   "old": "except (AttributeError, TypeError, ValueError) as exc:",
+   "new": "except (TypeError, ValueError) as exc:",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: an AttributeError from malformed params is not caught (the test's ask gets no reply and waits)",
+   "timeout": 60
+  },
+  {
+   "id": "p8-handlers-respond-type",
+   "file": "client/handlers.py",
+   "old": "except (AttributeError, TypeError, ValueError) as exc:",
+   "new": "except (AttributeError, ValueError) as exc:",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: a TypeError from malformed params is not caught"
+  },
+  {
+   "id": "p8-handlers-respond-value",
+   "file": "client/handlers.py",
+   "old": "except (AttributeError, TypeError, ValueError) as exc:",
+   "new": "except (AttributeError, TypeError) as exc:",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: a ValueError from malformed params is not caught"
+  },
+  {
+   "id": "p8-handlers-respond-no-catch",
+   "file": "client/handlers.py",
+   "old": "except (AttributeError, TypeError, ValueError) as exc:",
+   "new": "except ZeroDivisionError as exc:",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: no malformed params are caught at all (the test's ask gets no reply and waits)",
+   "timeout": 60
+  },
+  {
+   "id": "p8-handlers-respond-id",
+   "file": "client/handlers.py",
+   "old": "reply = {\"jsonrpc\": JSON_RPC, \"id\": message[\"id\"],\n                         \"error\": {\"code\": INVALID_PARAMS,",
+   "new": "reply = {\"jsonrpc\": JSON_RPC, \"id\": None,\n                         \"error\": {\"code\": INVALID_PARAMS,",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: the -32602 for malformed params is sent under no id"
+  },
+  {
+   "id": "p8-handlers-respond-code",
+   "file": "client/handlers.py",
+   "old": "\"error\": {\"code\": INVALID_PARAMS,\n                                   \"message\": f\"Invalid params for",
+   "new": "\"error\": {\"code\": METHOD_NOT_FOUND,\n                                   \"message\": f\"Invalid params for",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: malformed params get -32601, not -32602"
+  },
+  {
+   "id": "p8-handlers-ping",
+   "file": "client/handlers.py",
+   "old": "        if method == \"ping\":\n            return {}",
+   "new": "        if method == \"ping\":\n            return None",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C80: a ping is refused"
+  },
+  {
+   "id": "p8-modern-listen-answered-unread",
+   "file": "client/modern.py",
+   "old": "            answered = pending.done  # read first",
+   "new": "            answered = False  # read first",
+   "command": "python3 -m unittest tests.test_client_modern",
+   "note": "C23: the listen request's answer is never looked at, so its error reply is a five-second timeout"
+  },
+  {
+   "id": "p8-modern-listen-cancel-any",
+   "file": "client/modern.py",
+   "old": "        except TimeoutError:\n            self.cancel(pending, \"no acknowledgment\")",
+   "new": "        except Exception:\n            self.cancel(pending, \"no acknowledgment\")",
+   "command": "python3 -m unittest tests.test_client_modern",
+   "note": "C23: a listen answered with an error is cancelled as if it had timed out",
+   "equivalent": "Session.cancel sends nothing for a request that already has its reply: wire.abandon returns False for it (client/session.py), so cancelling after the error reply is a call that does nothing"
+  },
+  {
+   "id": "p8-modern-listen-answered-no-raise",
+   "file": "client/modern.py",
+   "old": "                    raise RuntimeError(\n                        \"subscriptions/listen was answered before its acknowledgment\") from None\n",
+   "new": "                    pass\n",
+   "command": "python3 -m unittest tests.test_client_modern",
+   "note": "C23: a listen answered with a result and no acknowledgment waits out the timeout, not an error"
+  },
+  {
+   "id": "p8-modern-listen-always-poll",
+   "file": "client/modern.py",
+   "old": "0 if answered else max(0.0, min(left, LISTEN_POLL))",
+   "new": "max(0.0, min(left, LISTEN_POLL))",
+   "command": "python3 -m unittest tests.test_client_modern",
+   "note": "C23: an answered listen request still waits one poll interval before its error is raised",
+   "equivalent": "when the request was answered the wait only lasts at most LISTEN_POLL (50 ms) longer before the same TimeoutError is turned into the same RpcError; no result or message differs"
+  },
+  {
+   "id": "p8-modern-listen-left-strict",
+   "file": "client/modern.py",
+   "old": "                if left <= 0:\n                    raise TimeoutError(f\"no {method} on subscription {pending.id!r}",
+   "new": "                if left < 0:\n                    raise TimeoutError(f\"no {method} on subscription {pending.id!r}",
+   "command": "python3 -m unittest tests.test_client_modern",
+   "note": "C23: the deadline is passed only when strictly over",
+   "equivalent": "left is a float from time.monotonic(); at exactly 0 the loop turns once more with a wait of 0 and then raises the same error; no outcome differs"
+  },
+  {
+   "id": "p8-httpwire-delete-unbounded",
+   "file": "client/http_wire.py",
+   "old": "                carrier.conn.sock.settimeout(timeout)  # `_send` cleared it for streams",
+   "new": "                pass  # `_send` cleared it for streams",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C60: the DELETE's answer is waited for with no bound"
+  },
+  {
+   "id": "p8-httpwire-delete-grace-dropped",
+   "file": "client/http_wire.py",
+   "old": "status = self.http.terminate(self.grace)",
+   "new": "status = self.http.terminate()",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C60: close gives the DELETE the default connect timeout, not the session's grace"
+  },
+  {
+   "id": "p8-httpwire-delete-no-report",
+   "file": "client/http_wire.py",
+   "old": "            self._report(f\"no answer to DELETE: {exc}\")\n            return None",
+   "new": "            return None",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C60: an unanswered DELETE is not reported"
+  },
+  {
+   "id": "p8-httpwire-pending-oserror-only",
+   "file": "client/wire.py",
+   "old": "            except Exception:  # OSError, or a refusal raised before anything was sent",
+   "new": "            except OSError:  # OSError, or a refusal raised before anything was sent",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C61: a refused request (ValueError) stays in the pending table"
+  },
+  {
+   "id": "p8-httpwire-pending-kept",
+   "file": "client/wire.py",
+   "old": "                with self._table_lock:\n                    self._pending.pop(key_of(request_id), None)\n                raise",
+   "new": "                raise",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C61: no failed write removes its request from the pending table"
+  },
+  {
+   "id": "p8-httpwire-name-edge-off",
+   "file": "client/http_wire.py",
+   "old": " or name != name.strip(\" \\t\"):",
+   "new": ":",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C62: a name with a leading or trailing space or tab is sent"
+  },
+  {
+   "id": "p8-httpwire-name-edge-space-only",
+   "file": "client/http_wire.py",
+   "old": "name != name.strip(\" \\t\")",
+   "new": "name != name.strip(\" \")",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C62: a leading or trailing tab is sent",
+   "equivalent": "a tab is below 0x20, so the first test of the same condition already refuses a name that holds one anywhere; the tab in the strip set only repeats it"
+  },
+  {
+   "id": "p8-httpwire-name-edge-tab-only",
+   "file": "client/http_wire.py",
+   "old": "name != name.strip(\" \\t\")",
+   "new": "name != name.strip(\"\\t\")",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C62: a leading or trailing space is sent"
+  },
+  {
+   "id": "p8-httpwire-name-edge-lstrip",
+   "file": "client/http_wire.py",
+   "old": "name != name.strip(\" \\t\")",
+   "new": "name != name.rstrip(\" \\t\")",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C62: a leading space or tab is sent"
+  },
+  {
+   "id": "p8-httpwire-name-edge-rstrip",
+   "file": "client/http_wire.py",
+   "old": "name != name.strip(\" \\t\")",
+   "new": "name != name.lstrip(\" \\t\")",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C62: a trailing space or tab is sent"
+  },
+  {
+   "id": "p8-httpwire-name-inner-space",
+   "file": "client/http_wire.py",
+   "old": "0x20 <= ord(c) < 0x7F",
+   "new": "0x21 <= ord(c) < 0x7F",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C62: a space inside a name is refused"
+  },
+  {
+   "id": "p8-httpwire-name-del",
+   "file": "client/http_wire.py",
+   "old": "0x20 <= ord(c) < 0x7F",
+   "new": "0x20 <= ord(c) <= 0x7F",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C62: the DEL character is allowed in a name"
+  },
+  {
+   "id": "p8-httpwire-name-refusal-silent",
+   "file": "client/http_wire.py",
+   "old": "                if not all(0x20 <= ord(c) < 0x7F for c in name) or name != name.strip(\" \\t\"):\n                    raise ValueError(",
+   "new": "                if False:\n                    raise ValueError(",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C62: no name is refused"
+  },
+  {
+   "id": "p8-httpwire-status-any-id",
+   "file": "client/http_wire.py",
+   "old": "\n                and key_of(decoded[\"id\"]) == key_of(message[\"id\"])):",
+   "new": "):",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C63: a JSON-RPC body with another id is taken as the request's reply"
+  },
+  {
+   "id": "p8-httpwire-status-null-id",
+   "file": "client/http_wire.py",
+   "old": "                and decoded.get(\"id\") is not None\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C63: a reply with a null id may be the request's",
+   "equivalent": "key_of(None) never equals the key of the posted request's id (a request id is a string or a number), so the next condition refuses a null id anyway"
+  },
+  {
+   "id": "p8-httpwire-status-not-request-kind",
+   "file": "client/http_wire.py",
+   "old": "        if (kind == \"request\" and classify(decoded) == \"response\"",
+   "new": "        if (classify(decoded) == \"response\"",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C63: a refused notification with a JSON-RPC body reads the posted message's id"
+  },
+  {
+   "id": "p8-httpwire-status-never-reply",
+   "file": "client/http_wire.py",
+   "old": "        if (kind == \"request\" and classify(decoded) == \"response\"",
+   "new": "        if (False and classify(decoded) == \"response\"",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C63: a reply body under an error status is never taken as the reply"
+  },
+  {
+   "id": "p8-httpwire-version-not-kept",
+   "file": "client/http_wire.py",
+   "old": "            self.protocol_version = version if isinstance(version, str) else None",
+   "new": "            self.protocol_version = None",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C64: the negotiated version is not remembered"
+  },
+  {
+   "id": "p8-httpwire-version-not-sent",
+   "file": "client/http_wire.py",
+   "old": "            if self.protocol_version is not None:\n                headers[\"MCP-Protocol-Version\"] = self.protocol_version\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C64: no request after initialize carries the version header"
+  },
+  {
+   "id": "p8-httpwire-version-reset",
+   "file": "client/http_wire.py",
+   "old": "              and self.protocol_version is None and key_of(message[\"id\"]) == self._init_key",
+   "new": "              and key_of(message[\"id\"]) == self._init_key",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C64: a later reply to the init id sets the version again (manual mode can reuse the id)"
+  },
+  {
+   "id": "p8-httpwire-get-accept-json",
+   "file": "client/http_wire.py",
+   "old": "extra={\"Accept\": EVENT_STREAM}",
+   "new": "extra={\"Accept\": \"application/json\"}",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C65: the GET stream asks for JSON"
+  },
+  {
+   "id": "p8-httpwire-get-accept-none",
+   "file": "client/http_wire.py",
+   "old": "self._headers(session=True, extra={\"Accept\": EVENT_STREAM})",
+   "new": "self._headers(session=True, extra={})",
+   "command": "python3 -m unittest tests.test_client_http.Era2026Test tests.test_client_http.HttpWireTest tests.test_client_http.HttpStreamTest",
+   "note": "C65: the GET stream sends no Accept header"
+  },
+  {
+   "id": "p8-close-delete-unbounded",
+   "file": "clients/sdk/src/client.ts",
+   "old": "await within(http.terminateSession(), wait, \"no answer to DELETE\")",
+   "new": "await http.terminateSession()",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: the wait for the DELETE has no bound"
+  },
+  {
+   "id": "p8-close-problem-lost",
+   "file": "clients/sdk/src/client.ts",
+   "old": "      } catch (error) {\n        problem = error;\n      }",
+   "new": "      } catch (error) {\n        void error;\n      }",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: a failed DELETE is not reported"
+  },
+  {
+   "id": "p8-close-client-skipped",
+   "file": "clients/sdk/src/client.ts",
+   "old": "      try {\n        if (http?.sessionId !== undefined) await within(http.terminateSession(), wait, \"no answer to DELETE\");\n      } catch (error) {\n        problem = error;\n      }\n",
+   "new": "      if (http?.sessionId !== undefined) await within(http.terminateSession(), wait, \"no answer to DELETE\");\n",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: a failed DELETE leaves the SDK client unclosed"
+  },
+  {
+   "id": "p8-close-client-error-wins",
+   "file": "clients/sdk/src/client.ts",
+   "old": "problem ??= error;",
+   "new": "problem = error;",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: an error from client.close replaces the DELETE's"
+  },
+  {
+   "id": "p8-close-client-error-lost",
+   "file": "clients/sdk/src/client.ts",
+   "old": "problem ??= error;",
+   "new": "void error;",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: an error from client.close is not reported"
+  },
+  {
+   "id": "p8-close-problem-not-thrown",
+   "file": "clients/sdk/src/client.ts",
+   "old": "if (problem !== undefined) throw problem;",
+   "new": "",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: Lab.close never throws"
+  },
+  {
+   "id": "p8-close-session-always",
+   "file": "clients/sdk/src/client.ts",
+   "old": "if (http?.sessionId !== undefined) await within",
+   "new": "if (http !== undefined) await within",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: the DELETE is sent without a session id",
+   "equivalent": "the SDK's terminateSession returns at once when it has no session id (sdk:client/dist/index.mjs:5837), so a DELETE call for a transport without a session sends nothing, and for stdio there is no transport to call"
+  },
+  {
+   "id": "p8-close-timer-kept",
+   "file": "clients/sdk/src/client.ts",
+   "old": "    clearTimeout(timer);\n",
+   "new": "",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: the wait's timer outlives the call"
+  },
+  {
+   "id": "p8-close-late-failure-unhandled",
+   "file": "clients/sdk/src/client.ts",
+   "old": "  work.catch(() => {}); // a late failure after the timeout is not an unhandled rejection\n",
+   "new": "",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: a DELETE that fails after the wait ended is an unhandled rejection",
+   "equivalent": "Promise.race, in the next try block, subscribes to `work` itself, so a rejection of `work` after the race settled is already handled; the extra catch changes nothing"
+  },
+  {
+   "id": "p8-close-wait-seconds",
+   "file": "clients/sdk/src/client.ts",
+   "old": "${wait / 1000} s",
+   "new": "${wait} s",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: the wait is reported in ms under an s"
+  },
+  {
+   "id": "p8-close-wait-default",
+   "file": "clients/sdk/src/client.ts",
+   "old": "export const CLOSE_WAIT = 5000;",
+   "new": "export const CLOSE_WAIT = 50000;",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: the default wait is fifty seconds"
+  },
+  {
+   "id": "p8-close-step-status",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "if (await closeStep(steps, report, () => lab.close(closeWait))) status = 1;",
+   "new": "await closeStep(steps, report, () => lab.close(closeWait));",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: tour: a failed close step does not make the run fail"
+  },
+  {
+   "id": "p8-close-step-wait-dropped",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "() => lab.close(closeWait)",
+   "new": "() => lab.close()",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: tour: the wait given to it is not passed to Lab.close"
+  },
+  {
+   "id": "p8-close-server-step-status",
+   "file": "clients/sdk/src/server_tour.ts",
+   "old": "if (await closeStep(steps, report, () => lab.close(closeWait))) status = 1;",
+   "new": "await closeStep(steps, report, () => lab.close(closeWait));",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: server-tour: a failed close step does not make the run fail"
+  },
+  {
+   "id": "p8-close-server-step-wait-dropped",
+   "file": "clients/sdk/src/server_tour.ts",
+   "old": "() => lab.close(closeWait)",
+   "new": "() => lab.close()",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: server-tour: the wait given to it is not passed to Lab.close"
+  },
+  {
+   "id": "p8-close-era-step-status",
+   "file": "clients/sdk/src/era.ts",
+   "old": "if (await closeStep(steps, report, () => tour.client.close())) status = 1;",
+   "new": "await closeStep(steps, report, () => tour.client.close());",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: the 2026 tour: a failed close step does not make the run fail"
+  },
+  {
+   "id": "p8-close-era-step-bare",
+   "file": "clients/sdk/src/era.ts",
+   "old": "if (await closeStep(steps, report, () => tour.client.close())) status = 1;",
+   "new": "await tour.client.close();\n  steps.step(\"close\", \"closed\");",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: the 2026 tour: close is the old bare close, a failure is a crash"
+  },
+  {
+   "id": "p8-closestep-returns-false",
+   "file": "clients/sdk/src/steps.ts",
+   "old": "    report(`sdk: close failed at step ${failure.trim()}`);\n    return true;",
+   "new": "    report(`sdk: close failed at step ${failure.trim()}`);\n    return false;",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: closeStep reports a failure and says it passed"
+  },
+  {
+   "id": "p8-closestep-silent",
+   "file": "clients/sdk/src/steps.ts",
+   "old": "    steps.say(failure);\n    report(`sdk: close failed",
+   "new": "    report(`sdk: close failed",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: a failed close prints no FAILED line"
+  },
+  {
+   "id": "p8-closestep-no-report",
+   "file": "clients/sdk/src/steps.ts",
+   "old": "    report(`sdk: close failed at step ${failure.trim()}`);\n",
+   "new": "",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: a failed close is not reported on stderr"
+  },
+  {
+   "id": "p8-closestep-prints-closed",
+   "file": "clients/sdk/src/steps.ts",
+   "old": "    return true;\n  }\n  steps.step(\"close\", \"closed\");",
+   "new": "    return true;\n  } finally {\n    steps.step(\"close\", \"closed\");\n  }\n  steps.step(\"close\", \"closed\");",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/close.test.ts",
+   "note": "C140: a failed close step is also printed as closed"
+  },
+  {
+   "id": "p8-listen-last-wins",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "if (this.id === undefined && message.method",
+   "new": "if (message.method",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: the last listen request, not the first, is the tour's"
+  },
+  {
+   "id": "p8-listen-any-request",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "message.method === \"subscriptions/listen\" && ",
+   "new": "",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: the id of any string-id request is the listen id"
+  },
+  {
+   "id": "p8-listen-number-id",
+   "file": "clients/sdk/src/listen.ts",
+   "old": " && typeof message.id === \"string\") this.id",
+   "new": ") this.id",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: a listen request with a number id is taken",
+   "equivalent": "the SDK puts a string id, `listen:<n>`, on every listen request (sdk:client/dist/index.mjs:3987), so a number id never reaches the check; and the mutant does not type-check (an unknown id assigned to a string), which G3 refuses"
+  },
+  {
+   "id": "p8-listen-this-lost",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "return forward.call(transport, message, options);",
+   "new": "return forward(message, options);",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: send loses its transport"
+  },
+  {
+   "id": "p8-listen-options-dropped",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "return forward.call(transport, message, options);",
+   "new": "return forward.call(transport, message);",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: send loses the transport's second argument"
+  },
+  {
+   "id": "p8-listen-nothing-sent",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "return forward.call(transport, message, options);",
+   "new": "return Promise.resolve();",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: the wrapped send sends nothing"
+  },
+  {
+   "id": "p8-listen-returns-copy",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "    return transport;\n  }\n\n  /** Why",
+   "new": "    return { ...transport };\n  }\n\n  /** Why",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: watch returns a copy of the transport"
+  },
+  {
+   "id": "p8-listen-mismatch-unseen",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "    if (this.id === undefined) return \"no subscriptions/listen request was seen on the transport\";\n",
+   "new": "",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: a notification is tagged right when no listen request was seen and it has no tag"
+  },
+  {
+   "id": "p8-listen-mismatch-loose",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "if (tag === this.id) return undefined;",
+   "new": "if (tag == this.id) return undefined;",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: a tag is compared loosely, so a list that prints as the id is the id"
+  },
+  {
+   "id": "p8-listen-mismatch-always-ok",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "    if (tag === this.id) return undefined;\n",
+   "new": "    return undefined;\n",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: any tag is the listen id"
+  },
+  {
+   "id": "p8-listen-mismatch-never-ok",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "if (tag === this.id) return undefined;",
+   "new": "if (false) return undefined;",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: no tag is ever the listen id"
+  },
+  {
+   "id": "p8-listen-tagof-key",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "?.[SUBSCRIPTION_ID_META_KEY]",
+   "new": "?.[\"subscriptionId\"]",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: a tag is read under another _meta key"
+  },
+  {
+   "id": "p8-listen-tagof-params",
+   "file": "clients/sdk/src/listen.ts",
+   "old": "(params?._meta as Meta | undefined)",
+   "new": "(params as Meta | undefined)",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: a tag is read from the params, not params._meta"
+  },
+  {
+   "id": "p8-era-watch-dropped",
+   "file": "clients/sdk/src/era.ts",
+   "old": "this.listenTag.watch(inWireOrder(url === undefined\n      ? new InPlaceStdioTransport({ command: command[0] as string, args: command.slice(1) })\n      : new StreamableHTTPClientTransport(new URL(url)))))",
+   "new": "inWireOrder(url === undefined\n      ? new InPlaceStdioTransport({ command: command[0] as string, args: command.slice(1) })\n      : new StreamableHTTPClientTransport(new URL(url))))",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: the transport is not watched, so no listen id is ever seen"
+  },
+  {
+   "id": "p8-era-list-change-unchecked",
+   "file": "clients/sdk/src/era.ts",
+   "old": "      this.expectTagged(method);\n",
+   "new": "",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: a list change's tag is not checked"
+  },
+  {
+   "id": "p8-era-resource-update-unchecked",
+   "file": "clients/sdk/src/era.ts",
+   "old": "    this.expectTagged(\"notifications/resources/updated\");\n",
+   "new": "",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: a resource update's tag is not checked"
+  },
+  {
+   "id": "p8-era-expect-inverted",
+   "file": "clients/sdk/src/era.ts",
+   "old": "this.steps.expect(why === undefined, `${method} ${why}`);",
+   "new": "this.steps.expect(why !== undefined, `${method} ${why}`);",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: the check passes only a wrong tag"
+  },
+  {
+   "id": "p8-era-list-tag-unread",
+   "file": "clients/sdk/src/era.ts",
+   "old": "        this.traffic.mark(method);\n        this.tag = tagOf(note.params);",
+   "new": "        this.traffic.mark(method);",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: a list change's tag is not read, so the tag checked is the one before it"
+  },
+  {
+   "id": "p8-era-update-tag-unread",
+   "file": "clients/sdk/src/era.ts",
+   "old": "      this.traffic.mark(\"notifications/resources/updated\");\n      this.tag = tagOf(note.params);",
+   "new": "      this.traffic.mark(\"notifications/resources/updated\");",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: a resource update's tag is not read, so the tag checked is the last list change's"
+  },
+  {
+   "id": "p8-era-step-prints-no-id",
+   "file": "clients/sdk/src/era.ts",
+   "old": "`${method} on subscription ${String(this.tag)}`",
+   "new": "`${method} on subscription`",
+   "command": "node --test --test-timeout=15000 clients/sdk/test/listen.test.ts",
+   "note": "C141: the step line does not print the id"
+  },
+  {
+   "id": "p8-handlers-mark-after-count",
+   "file": "client/handlers.py",
+   "old": "            if method in LIST_METHODS:\n                self._mark(LIST_METHODS[method])\n            elif method == \"notifications/resources/updated\" and isinstance(params.get(\"uri\"),\n                                                                             str):\n                self._mark(params[\"uri\"])\n            self.counts[method] += 1\n            self._cond.notify_all()\n        self._print(method, params)\n",
+   "new": "            self.counts[method] += 1\n            self._cond.notify_all()\n        self._print(method, params)\n        if method in LIST_METHODS:\n            self._mark(LIST_METHODS[method])\n        elif method == \"notifications/resources/updated\" and isinstance(params.get(\"uri\"),\n                                                                         str):\n            self._mark(params[\"uri\"])\n",
+   "command": "python3 -m unittest tests.test_client_handlers",
+   "note": "C201: the re-request is queued after the count moved and the lock was let go (the pre-fix order)"
+  },
+  {
+   "id": "p8-handlers-mark-list-only",
+   "file": "client/handlers.py",
+   "old": "            elif method == \"notifications/resources/updated\" and isinstance(params.get(\"uri\"),\n                                                                             str):\n                self._mark(params[\"uri\"])\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_client_handlers tests.test_client_server_tour",
+   "note": "C201: a resource update queues no re-read"
+  },
+  {
+   "id": "p8-handlers-mark-lists-never",
+   "file": "client/handlers.py",
+   "old": "            if method in LIST_METHODS:\n                self._mark(LIST_METHODS[method])\n            elif",
+   "new": "            if False:\n                self._mark(LIST_METHODS[method])\n            elif",
+   "command": "python3 -m unittest tests.test_client_handlers tests.test_client_server_tour",
+   "note": "C201: a list change queues no re-list"
+  },
+  {
+   "id": "p8-servertour-wait-list-dropped",
+   "file": "client/server_tour.py",
+   "old": "            self.wait_note(note, before + 1)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_client_server_tour",
+   "note": "C201: the list-change step does not wait for the notification"
+  },
+  {
+   "id": "p8-servertour-wait-update-dropped",
+   "file": "client/server_tour.py",
+   "old": "        self.wait_note(\"notifications/resources/updated\", before + 1)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_client_server_tour",
+   "note": "C201: the resource-update step does not wait for the notification"
+  },
+  {
+   "id": "p8-servertour-wait-list-count",
+   "file": "client/server_tour.py",
+   "old": "            self.wait_note(note, before + 1)\n",
+   "new": "            self.wait_note(note, before)\n",
+   "command": "python3 -m unittest tests.test_client_server_tour",
+   "note": "C201: the list-change step waits for a count it already has"
+  },
+  {
+   "id": "p8-servertour-wait-update-count",
+   "file": "client/server_tour.py",
+   "old": "self.wait_note(\"notifications/resources/updated\", before + 1)",
+   "new": "self.wait_note(\"notifications/resources/updated\", before)",
+   "command": "python3 -m unittest tests.test_client_server_tour",
+   "note": "C201: the resource-update step waits for a count it already has"
+  },
+  {
+   "id": "p8-servertour-wait-no-time",
+   "file": "client/server_tour.py",
+   "old": "self.handlers.wait_count(method, count, SETTLE)",
+   "new": "self.handlers.wait_count(method, count, 0)",
+   "command": "python3 -m unittest tests.test_client_server_tour",
+   "note": "C201: the wait for the notification has no time"
+  },
+  {
+   "id": "p8-httpwire-post-no-wait",
+   "file": "client/http_wire.py",
+   "old": "        if kind != \"request\":\n            receiver.join(CONNECT_TIMEOUT)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C203: the next POST does not wait for a notification's answer"
+  },
+  {
+   "id": "p8-httpwire-post-wait-notifications-only",
+   "file": "client/http_wire.py",
+   "old": "        if kind != \"request\":\n            receiver.join(CONNECT_TIMEOUT)",
+   "new": "        if kind == \"notification\":\n            receiver.join(CONNECT_TIMEOUT)",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C203: only a notification's answer is waited for, not a reply to the server's or a junk line's"
+  },
+  {
+   "id": "p8-httpwire-post-wait-requests",
+   "file": "client/http_wire.py",
+   "old": "        if kind != \"request\":\n            receiver.join(CONNECT_TIMEOUT)",
+   "new": "        if True:\n            receiver.join(CONNECT_TIMEOUT)",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C203: a request's answer is waited for too"
+  },
+  {
+   "id": "p8-httpwire-post-wait-unbounded",
+   "file": "client/http_wire.py",
+   "old": "            receiver.join(CONNECT_TIMEOUT)\n",
+   "new": "            receiver.join()\n",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C203: the wait for a notification's answer has no bound"
+  },
+  {
+   "id": "p8-httpwire-close-no-join",
+   "file": "client/http_wire.py",
+   "old": "            self.http.join(self.grace)  # no reader is left running (P8-FL-6)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C205: close does not wait for the threads reading responses"
+  },
+  {
+   "id": "p8-httpwire-join-no-receivers",
+   "file": "client/http_wire.py",
+   "old": "            threads = list(self._receivers)\n",
+   "new": "            threads = []\n",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C205: join waits for the GET stream only"
+  },
+  {
+   "id": "p8-httpwire-join-no-stream",
+   "file": "client/http_wire.py",
+   "old": "            if self._stream_thread is not None:\n                threads.append(self._stream_thread)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C205: join waits for the POST readers only"
+  },
+  {
+   "id": "p8-httpwire-join-timeout-each",
+   "file": "client/http_wire.py",
+   "old": "thread.join(max(0.0, deadline - time.monotonic()))",
+   "new": "thread.join(timeout)",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C205: each thread gets the whole timeout, not what is left of it"
+  },
+  {
+   "id": "p8-httpwire-join-no-timeout",
+   "file": "client/http_wire.py",
+   "old": "thread.join(max(0.0, deadline - time.monotonic()))",
+   "new": "thread.join()",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C205: join waits for ever"
+  },
+  {
+   "id": "p8-httpwire-receivers-not-added",
+   "file": "client/http_wire.py",
+   "old": "            self._receivers.add(receiver)\n",
+   "new": "            pass\n",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C205: a reader thread is not remembered"
+  },
+  {
+   "id": "p8-httpwire-receivers-not-discarded",
+   "file": "client/http_wire.py",
+   "old": "                self._receivers.discard(threading.current_thread())\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_client_http",
+   "note": "C205: a finished reader thread is still remembered",
+   "equivalent": "a thread that has ended joins at once, so keeping it in the set only holds a reference until the wire is dropped; no outcome differs"
+  },
+  {
+   "id": "p8-mutate-tag-not-in-env",
+   "file": "tools/mutate.py",
+   "old": "        TAG_VAR: f\"{outer}:{tag}\" if outer else tag,\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: the command is not given the tag, so nothing is found by it",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-timeout-reap-dropped",
+   "file": "tools/mutate.py",
+   "old": "            proc.wait()\n            kill_tagged(tag, proc.pid)\n",
+   "new": "            kill_tagged(tag, proc.pid)\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: a command killed on a timeout is not waited for (left a zombie)",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-end-kill-dropped",
+   "file": "tools/mutate.py",
+   "old": "            kill_tagged(tag, proc.pid)\n",
+   "new": "            pass\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: a child left behind by a command that ended is not killed by the scan",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-kill-sigterm",
+   "file": "tools/mutate.py",
+   "old": "os.kill(pid, signal.SIGKILL)",
+   "new": "os.kill(pid, signal.SIGTERM)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: a tagged process is asked to stop (SIGTERM), not killed; one that ignores it lives on",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-tag-any-run",
+   "file": "tools/mutate.py",
+   "old": "entry.startswith(prefix) and wanted in entry[len(prefix) :].split(b\":\")",
+   "new": "entry.startswith(prefix)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: every process under any run's tag is killed, not this command's only",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-tag-name",
+   "file": "tools/mutate.py",
+   "old": "TAG_VAR = \"MUTATE_RUN_TAG\"",
+   "new": "TAG_VAR = \"MUTATE_TAG\"",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: the tag is in another variable than the documented one",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-tag-fixed",
+   "file": "tools/mutate.py",
+   "old": "    tag = uuid.uuid4().hex\n",
+   "new": "    tag = \"fixed\"\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: every command has the same tag",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-proc-unreadable-raises",
+   "file": "tools/mutate.py",
+   "old": "            continue  # gone, or not ours to read",
+   "new": "            raise",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: a process whose environment cannot be read (another user's, or gone) stops the tool",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-proc-non-pid-name",
+   "file": "tools/mutate.py",
+   "old": "        if not name.isdigit() or int(name) == os.getpid():",
+   "new": "        if int(name) == os.getpid():",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: the entries of /proc that are not pids (self, meminfo) are not skipped",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-kill-nothing",
+   "file": "tools/mutate.py",
+   "old": "        if not pids:\n            return\n",
+   "new": "        if True:\n            return\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: the kill loop returns before it kills",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-proc-own-pid",
+   "file": "tools/mutate.py",
+   "old": "        if not name.isdigit() or int(name) == os.getpid():",
+   "new": "        if not name.isdigit():",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: the tool's own pid is not skipped",
+   "equivalent": "the tool's own environment does not hold the tag (only the command is given it), and the tool is not in the command's session (the command leads a new one), so its own pid is never in the list"
+  },
+  {
+   "id": "p8-mutate-kill-one-round",
+   "file": "tools/mutate.py",
+   "old": "    for _ in range(10):\n",
+   "new": "    for _ in range(1):\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: one round of kills, not until none is left",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-kill-no-pause",
+   "file": "tools/mutate.py",
+   "old": "        time.sleep(0.02)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: no pause between rounds",
+   "equivalent": "the pause only spaces the rounds of a loop that ends at the first empty scan; no outcome differs"
+  },
+  {
+   "id": "p8-mutate-kill-gone-raises",
+   "file": "tools/mutate.py",
+   "old": "            except OSError:\n                pass\n",
+   "new": "            except OSError:\n                raise\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: a process that has ended since the scan stops the tool",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-proc-listdir-raises",
+   "file": "tools/mutate.py",
+   "old": "    except OSError:\n        return []\n    found = []",
+   "new": "    except OSError:\n        raise\n    found = []",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: a system without /proc stops the tool",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-tag-nested-dropped",
+   "file": "tools/mutate.py",
+   "old": "f\"{outer}:{tag}\" if outer else tag",
+   "new": "tag",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: a run inside another run drops the outer run's tag, so the outer cannot find what the inner started",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-tag-exact-only",
+   "file": "tools/mutate.py",
+   "old": "wanted in entry[len(prefix) :].split(b\":\")",
+   "new": "wanted == entry[len(prefix) :]",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: a tag is found only when it is the whole value, not one of a nest of tags",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-tag-outer-ignored",
+   "file": "tools/mutate.py",
+   "old": "outer = os.environ.get(TAG_VAR)",
+   "new": "outer = None",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C173: the outer run's tag is not read",
+   "timeout": 60
+  },
+  {
+   "id": "p8-cancel-raw-duration",
+   "file": "client/tour.py",
+   "old": "CANCEL_CALL = {\"duration\": 4, \"steps\": 2}",
+   "new": "CANCEL_CALL = {\"duration\": 1, \"steps\": 2}",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours' cancelled call takes 1 s, not 4 s (the cancel has 0.5 s)",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-steps",
+   "file": "client/tour.py",
+   "old": "CANCEL_CALL = {\"duration\": 4, \"steps\": 2}",
+   "new": "CANCEL_CALL = {\"duration\": 4, \"steps\": 4}",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours' cancelled call has 4 steps, not 2",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-call-literal",
+   "file": "client/tour.py",
+   "old": "\"arguments\": dict(CANCEL_CALL),",
+   "new": "\"arguments\": {\"duration\": 1, \"steps\": 2},",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours send the old call (1 s in 2 steps), not CANCEL_CALL",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-first-wait-step-only",
+   "file": "client/tour.py",
+   "old": "CANCEL_FIRST_WAIT = NOTE_WAIT + CANCEL_CALL[\"duration\"] / CANCEL_CALL[\"steps\"]",
+   "new": "CANCEL_FIRST_WAIT = CANCEL_CALL[\"duration\"] / CANCEL_CALL[\"steps\"]",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the wait for the first progress is the step alone (2 s), without the 5 s on top, so a request held 700 ms misses it",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-first-wait-default",
+   "file": "client/tour.py",
+   "old": "self.wait_for_progress(\"tour-cancel\", 1, CANCEL_FIRST_WAIT)",
+   "new": "self.wait_for_progress(\"tour-cancel\", 1)",
+   "command": "python3 -m unittest tests.test_e2e.CancelSlowFirstProgressTest",
+   "note": "C206: the wait for the first progress is the default NOTE_WAIT, not CANCEL_FIRST_WAIT; a first progress between 5 s and 7 s after the request is not waited for",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-no-wait",
+   "file": "client/tour.py",
+   "old": "        self.wait_for_progress(\"tour-cancel\", 1, CANCEL_FIRST_WAIT)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours cancel at once, without waiting for the first progress",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-wait-second",
+   "file": "client/tour.py",
+   "old": "self.wait_for_progress(\"tour-cancel\", 1, CANCEL_FIRST_WAIT)",
+   "new": "self.wait_for_progress(\"tour-cancel\", 2, CANCEL_FIRST_WAIT)",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours cancel after the second progress, not the first",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-not-sent",
+   "file": "client/tour.py",
+   "old": "sent = self.session.cancel(pending, \"the tour cancels after the first progress\")",
+   "new": "sent = True",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours do not send the cancellation",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-duration",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "const CANCEL_CALL = { duration: 4, steps: 2 };",
+   "new": "const CANCEL_CALL = { duration: 1, steps: 2 };",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour's cancelled call takes 1 s, not 4 s (the cancel has 0.5 s)",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-steps",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "const CANCEL_CALL = { duration: 4, steps: 2 };",
+   "new": "const CANCEL_CALL = { duration: 4, steps: 4 };",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour's cancelled call has 4 steps, not 2",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-call-literal",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "arguments: CANCEL_CALL },",
+   "new": "arguments: { duration: 1, steps: 2 } },",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour sends the old call (1 s in 2 steps), not CANCEL_CALL",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-first-wait-step-only",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "const CANCEL_FIRST_WAIT = NOTE_WAIT + (CANCEL_CALL.duration / CANCEL_CALL.steps) * 1000;",
+   "new": "const CANCEL_FIRST_WAIT = (CANCEL_CALL.duration / CANCEL_CALL.steps) * 1000;",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour's wait for the first progress is the step alone (2 s), without the 5 s on top, so a request held 700 ms misses it",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-first-wait-default",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": "> progressSeen, NOTE_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelSlowFirstProgressTest",
+   "note": "C206: the SDK tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT; a first progress between 5 s and 7 s after the request is not waited for",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-no-wait",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": ">= progressSeen, CANCEL_FIRST_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour cancels at once, without waiting for a first progress",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-not-aborted",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "    controller.abort(CANCEL_REASON);\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour never aborts the call, so no cancellation is sent",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-duration",
+   "file": "clients/sdk/src/era.ts",
+   "old": "const CANCEL_CALL = { duration: 4, steps: 2 };",
+   "new": "const CANCEL_CALL = { duration: 1, steps: 2 };",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour's cancelled call takes 1 s, not 4 s (the cancel has 0.5 s)",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-steps",
+   "file": "clients/sdk/src/era.ts",
+   "old": "const CANCEL_CALL = { duration: 4, steps: 2 };",
+   "new": "const CANCEL_CALL = { duration: 4, steps: 4 };",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour's cancelled call has 4 steps, not 2",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-call-literal",
+   "file": "clients/sdk/src/era.ts",
+   "old": "arguments: CANCEL_CALL },",
+   "new": "arguments: { duration: 1, steps: 2 } },",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour sends the old call (1 s in 2 steps), not CANCEL_CALL",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-first-wait-step-only",
+   "file": "clients/sdk/src/era.ts",
+   "old": "const CANCEL_FIRST_WAIT = NOTE_WAIT + (CANCEL_CALL.duration / CANCEL_CALL.steps) * 1000;",
+   "new": "const CANCEL_FIRST_WAIT = (CANCEL_CALL.duration / CANCEL_CALL.steps) * 1000;",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour's wait for the first progress is the step alone (2 s), without the 5 s on top, so a request held 700 ms misses it",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-first-wait-default",
+   "file": "clients/sdk/src/era.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": "> progressSeen, NOTE_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelSlowFirstProgressTest",
+   "note": "C206: the SDK 2026 tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT; a first progress between 5 s and 7 s after the request is not waited for",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-no-wait",
+   "file": "clients/sdk/src/era.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": ">= progressSeen, CANCEL_FIRST_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour cancels at once, without waiting for a first progress",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-not-aborted",
+   "file": "clients/sdk/src/era.ts",
+   "old": "    controller.abort(CANCEL_REASON);\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour never aborts the call, so no cancellation is sent",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-no-last-wait",
+   "file": "client/tour.py",
+   "old": "            self.wait_for_progress(\"tour-cancel\", 2)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours do not wait for the cancelled call's last progress, so a late result would never be seen",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-no-last-wait",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "const late = await traffic.waitFor(\n      () => this.lab.errors.slice(before).some((e) => e.includes(\"progress notification\")), NOTE_WAIT);",
+   "new": "const late = true;",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour does not wait for the cancelled call's late progress, so a late result would never be seen",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-no-last-wait",
+   "file": "clients/sdk/src/era.ts",
+   "old": "const late = await traffic.waitFor(() => this.errors.slice(before).some((e) => e.includes(\"progress notification\")), NOTE_WAIT);",
+   "new": "const late = true;",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour does not wait for the cancelled call's late progress, so a late result would never be seen",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-wait-second",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": "> progressSeen + 1, CANCEL_FIRST_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour cancels after the second progress, not the first",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-wait-second",
+   "file": "clients/sdk/src/era.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": "> progressSeen + 1, CANCEL_FIRST_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour cancels after the second progress, not the first",
+   "timeout": 180
+  },
+  {
+   "id": "p8-heavy-no-sigkill-escalation",
+   "file": "tools/heavy.py",
+   "old": "        signal_group(proc.pid, signal.SIGKILL)\n        proc.wait()\n        return 124",
+   "new": "        proc.wait()\n        return 124",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C218: no SIGKILL after the grace; --timeout no longer bounds a command that ignores SIGTERM"
+  },
+  {
+   "id": "p8-heavy-no-zombie-check",
+   "file": "tools/heavy.py",
+   "old": "    if fields[0] == \"Z\":\n        return False",
+   "new": "    if False:\n        return False",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C216: a zombie's ticket counts as alive and holds the queue"
+  },
+  {
+   "id": "p8-heavy-no-start-check",
+   "file": "tools/heavy.py",
+   "old": "    return not isinstance(start, int) or len(fields) <= 19 or int(fields[19]) == start",
+   "new": "    return True",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C216: a reused pid keeps a dead ticket alive"
+  },
+  {
+   "id": "p8-heavy-stop-ignored-while-queued",
+   "file": "tools/heavy.py",
+   "old": "        if self.group is None:\n            raise Stop(signum)",
+   "new": "        if self.group is None:\n            return",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C218: SIGTERM or SIGHUP while queued is ignored"
+  },
+  {
+   "id": "p8-heavy-stop-exit-0",
+   "file": "tools/heavy.py",
+   "old": "        return 128 + e.signum",
+   "new": "        return 0",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C218: a signal while queued exits 0"
+  },
+  {
+   "id": "p8-heavy-holder-not-removed",
+   "file": "tools/heavy.py",
+   "old": "        if current is not None and current.get(\"pid\") == me:\n            holder_file(lock).unlink(missing_ok=True)",
+   "new": "        if current is not None and current.get(\"pid\") == me:\n            pass",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C219: the holder record is left after a normal end"
+  },
+  {
+   "id": "p8-heavy-any-position-tries",
+   "file": "tools/heavy.py",
+   "old": "        elif position == 1 and try_lock(fd):",
+   "new": "        elif try_lock(fd):",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C216: waiters behind the head try the lock (barging)"
+  },
+  {
+   "id": "p8-heavy-exit-negative-code",
+   "file": "tools/heavy.py",
+   "old": "    return 128 - code if code < 0 else code",
+   "new": "    return code",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C218: a command killed by a signal gives a negative exit"
+  },
+  {
+   "id": "p8-heavy-no-grace-wait",
+   "file": "tools/heavy.py",
+   "old": "            proc.wait(timeout=KILL_GRACE)",
+   "new": "            proc.wait(timeout=0.001)",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C218: no grace between SIGTERM and SIGKILL"
+  },
+  {
+   "id": "p8-heavy-killpg-to-pid",
+   "file": "tools/heavy.py",
+   "old": "        os.killpg(pgid, signum)",
+   "new": "        os.kill(pgid, signum)",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C218: signals reach the command's leader only, not its group"
+  },
+  {
+   "id": "p8-gate-preflight-inverted",
+   "file": "scripts/gate.sh",
+   "old": "if [ -z \"$after_preflight\" ]; then",
+   "new": "if [ -n \"$after_preflight\" ]; then",
+   "command": "python3 -m unittest tests.test_gate",
+   "timeout": 600,
+   "note": "C220: a plain gate skips G1-G3 and runs G4 unlocked"
+  },
+  {
+   "id": "p8-gate-trap-err-only",
+   "file": "scripts/gate.sh",
+   "old": "|| true; exit \"$status\"' EXIT",
+   "new": "|| true; exit \"$status\"' ERR",
+   "command": "python3 -m unittest tests.test_gate",
+   "timeout": 600,
+   "note": "C221: runs/ is cleaned only on failure"
+  },
+  {
+   "id": "p8-mutate-any-held-counts",
+   "file": "tools/mutate.py",
+   "old": "    return bool(held) and os.path.realpath(held) == str(lock_path(os.environ, ROOT))",
+   "new": "    return bool(held)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "timeout": 600,
+   "note": "C225: MCP_LAB_HEAVY_HELD naming another lock skips the queue"
+  },
+  {
+   "id": "p8-heavy-stopped-not-last",
+   "file": "tools/heavy.py",
+   "old": "        return (stopped(pid), rank,",
+   "new": "        return (False, rank,",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C216: a stopped waiter at the head blocks the queue"
+  },
+  {
+   "id": "p8-heavy-partial-ticket-kept",
+   "file": "tools/heavy.py",
+   "old": "                path.unlink(missing_ok=True)  # its writer was killed mid-write",
+   "new": "                pass  # its writer was killed mid-write",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C216: a partial ticket of a dead writer is never removed"
+  },
+  {
+   "id": "p8-heavy-sighup-not-forwarded",
+   "file": "tools/heavy.py",
+   "old": "FORWARDED = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)",
+   "new": "FORWARDED = (signal.SIGINT, signal.SIGTERM, signal.SIGQUIT)",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C218: SIGHUP kills heavy.py and never reaches the command"
+  },
+  {
+   "id": "p8-heavy-lock-env-relative",
+   "file": "tools/heavy.py",
+   "old": "    env = {**os.environ, HELD: str(lock), \"MCP_LAB_HEAVY_LOCK\": str(lock)}",
+   "new": "    env = {**os.environ, HELD: str(lock)}",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C217: a relative MCP_LAB_HEAVY_LOCK splits a nested run onto another lock"
+  },
+  {
+   "id": "p8-heavy-held-any",
+   "file": "tools/heavy.py",
+   "old": "    return bool(held) and os.path.realpath(held) == str(lock)",
+   "new": "    return bool(held)",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C217: MCP_LAB_HEAVY_HELD naming another lock skips the queue"
+  },
+  {
+   "id": "p8-heavy-no-holder-hint",
+   "file": "tools/heavy.py",
+   "old": "        print(f\"holder: {NO_HOLDER if lock_state(lock) == 'held' else 'none recorded'}\")",
+   "new": "        print(\"holder: none recorded\")",
+   "command": "python3 -m unittest tests.test_heavy.HeavyRunTest tests.test_heavy.HeavyStatusTest tests.test_heavy.WaitTurnTest",
+   "timeout": 600,
+   "note": "C219: status does not say the lock is held with no holder recorded"
+  },
+  {
+   "id": "p8-gate-after-preflight-unchecked",
+   "file": "scripts/gate.sh",
+   "old": "if [ -n \"$after_preflight\" ] && ! python3 tools/heavy.py held; then",
+   "new": "if false; then",
+   "command": "python3 -m unittest tests.test_gate",
+   "timeout": 600,
+   "note": "C220: --after-preflight runs G4 onward without the lock"
+  },
+  {
+   "id": "p8-mutate-no-signal-exit",
+   "file": "tools/mutate.py",
+   "old": "    before = [signal.signal(s, exit_on_signal) for s in stops]",
+   "new": "    before = [signal.getsignal(s) for s in stops]",
+   "command": "python3 -m unittest tests.test_mutate",
+   "timeout": 600,
+   "note": "C226: SIGTERM or SIGHUP kills the tool without its cleanup: the command and the copy outlive it"
+  }
+ ]
+}

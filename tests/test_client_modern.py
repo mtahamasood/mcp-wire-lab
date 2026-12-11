@@ -166,6 +166,17 @@ class DiscoverTest(unittest.TestCase):
                 self.assertFalse(sess.ready)
 
 
+    def test_unsupported_version_error_names_the_versions_the_server_supports(self) -> None:
+        # The data of a -32022 reply is an object whose `supported` member lists the versions;
+        # the message names that list, not the whole object (which also says what was asked for).
+        data = '{"supported": ["2025-11-25"], "requested": "2099-01-01"}'
+        with server("--discover-error", "-32022", "--discover-data", data,
+                    discover=False) as (sess, _log, _):
+            with self.assertRaises(UnsupportedVersion) as caught:
+                sess.discover()
+        self.assertIn('it offered ["2025-11-25"]', str(caught.exception))
+        self.assertNotIn("requested", str(caught.exception))
+
     def test_a_malformed_discover_reply_stops_the_session(self) -> None:
         # D3: `supportedVersions` must be a list holding the era (a string that contains the era
         # as text is not one), and discover's own reply is never `input_required`
@@ -448,6 +459,20 @@ class ListenTest(unittest.TestCase):
                 sess.listen({"toolsListChanged": True}, timeout=5.0)
             self.assertLess(time.monotonic() - started, 2.0, "not the 5 s wait for an ack")
             self.assertEqual(caught.exception.error["code"], -32602)
+            self.assertEqual(
+                [m for m in received(log) if m.get("method") == "notifications/cancelled"], [],
+                "the request is already answered: nothing to cancel")
+
+    def test_listen_answered_with_a_result_and_no_acknowledgment_is_an_error_at_once(self) -> None:
+        # The response to subscriptions/listen only marks a graceful end, and an acknowledgment
+        # always comes first: a result before one is a server fault, named as such at once,
+        # not a wait for an acknowledgment that cannot come.
+        with server("--listen-result") as (sess, log, _):
+            started = time.monotonic()
+            with self.assertRaises(RuntimeError) as caught:
+                sess.listen({"toolsListChanged": True}, timeout=5.0)
+            self.assertIn("answered before its acknowledgment", str(caught.exception))
+            self.assertLess(time.monotonic() - started, 2.0, "not the 5 s wait for an ack")
             self.assertEqual(
                 [m for m in received(log) if m.get("method") == "notifications/cancelled"], [],
                 "the request is already answered: nothing to cancel")

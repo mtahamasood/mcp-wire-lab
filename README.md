@@ -42,8 +42,7 @@ scripts/bootstrap.sh
 ```
 
 The bootstrap checks both submodules are at their pinned commits (the reference server and the
-specification) and builds the server, then installs the SDK client's npm packages (`clients/sdk/`, lesson 05). The pins are why line numbers cited in the lessons stay true. `npm` should report "found 0 vulnerabilities" for the SDK client's install; the pinned reference server's install may report some, which is expected for a server that only ever
-runs locally under the tap, and nothing here is exposed. Bootstrap may also warn that
+specification) and builds the server, then installs the SDK client's npm packages (`clients/sdk/`, lesson 05). The pins are why line numbers cited in the lessons stay true. `npm` may report advisories for either install (the counts change as advisories are published; the lockfiles are pinned). That is expected: nothing here is exposed, since MCP traffic in this lab goes over stdio or a Unix socket in a private directory, and the tap listens on 127.0.0.1 only, so nothing listens on a network interface. Do not run `npm audit fix`: it rewrites the pinned lockfiles. Bootstrap may also warn that
 `core.hooksPath` is set, so git might not run the repo's pre-push hook; that matters only if you
 push, and it is safe to ignore otherwise.
 
@@ -108,8 +107,9 @@ prints the same text on stderr and exits non-zero.
 | `python3 -m tap --trace <file> [--delay\|--drop ...] -- <server command>` | The tap itself, for when you want to put it in front of your own command. `--drop` and `--delay` inject faults (lesson 04). |
 | `python3 -m client <tour\|manual\|server-tour\|matrix> -- <server command>` | The raw client without the tap. `--caps` chooses the capabilities it declares. `--url <url>` instead of `-- <server command>` (tour, manual, server-tour) runs it over Streamable HTTP. |
 | `node clients/sdk/src/main.ts <tour\|server-tour> -- <server command>` | The SDK client without the tap. `--caps` chooses the capabilities it declares; `--era 2026-07-28` (tour only) runs the new era. `--url <url>` instead of `-- <server command>` uses the SDK's HTTP transport. |
-| `python3 tools/mutate.py [--only ID,ID] <spec.json>` | Mutation runner: applies each exact text replacement in the spec to a temp copy, runs its test command, reports killed or survived (`-h` shows the spec format). |
+| `python3 tools/mutate.py [--only ID,ID] [--check] <spec.json>` | Mutation runner: applies each exact text replacement in the spec to a temp copy, runs its test command, reports killed or survived (`-h` shows the spec format). It checks the spec, `runs/` and each mutant's text first, then waits its turn for the heavy-run lock; `--check` makes the checks only. |
 | `scripts/gate.sh` | Every automated check; needs `uv`. Contributors run it before a commit. |
+| `python3 tools/heavy.py status` | Who holds the heavy-run lock, who is waiting for it, and any mutation run or gate running without it. `python3 tools/heavy.py run [--priority high] -- <command>` runs a heavy command under the lock. |
 
 ## What is where
 
@@ -183,6 +183,18 @@ every runnable block in a lesson runs and prints what the lesson says it prints 
 that the atlas is current with the schemas and the lessons (G10), a check
 that no run output is tracked (G11), and a check that every test a validation row names exists (G12). Some things are not checked by any gate: see the Result in
 [`specs/phases/01-wire-tap/validation.md`](specs/phases/01-wire-tap/validation.md).
+
+Heavy runs of a clone take turns. `scripts/gate.sh` runs G1-G3 at once, then waits for a lock
+shared by every worktree of the clone (`tools/heavy.py`; another clone has its own) and runs the
+rest holding it. `tools/mutate.py` does the same: it checks its spec and `runs/` at once, then
+queues (`--check` makes the checks only). `python3 tools/heavy.py status` shows who holds the lock
+and who is waiting. Waiters are served by priority, then in the order they queued; set
+`MCP_LAB_HEAVY_PRIORITY=high` for a short run that blocks a merge (it never interrupts the run
+holding the lock). The locked part runs in a session of its own: `heavy.py` passes Ctrl-C, SIGTERM
+and the hang-up of a closed terminal on to it, but SIGKILL to `heavy.py` does not reach it, and
+`heavy.py status` names the command's pid. A passing gate removes the entries that appeared in
+`runs/` while it ran; a failing one keeps them, and `tools/mutate.py` will not start until they
+are removed.
 
 The reasoning behind the project lives in [`specs/`](specs/).
 

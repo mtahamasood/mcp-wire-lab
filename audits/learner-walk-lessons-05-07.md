@@ -41,5 +41,7 @@ reproduced, and every citation checked pointed where it said.
 
 ## Repeat walk
 
-A repeat of lessons 05 to 07 by a new fresh agent follows once Stage A is merged (D13); its result
-is added here.
+Only lesson 06 had a stall, so the repeat (D13) is of lesson 06, by a new fresh agent on a fresh
+clone of `main` at 313a19b (after Stage A): `audits/learner-walk-lesson-06-repeat.md`. It reached
+the end with no stall, no wrong instruction and no wrong answer, and found stall 1 fixed as far as seen (seven
+`sdk-tour-2026` recordings, all exit 0).

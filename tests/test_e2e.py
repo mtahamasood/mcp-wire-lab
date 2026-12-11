@@ -16,6 +16,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests/fixtures"
 SERVER = ROOT / "vendor/servers/src/everything/dist/index.js"
+HOLD_CALL = ROOT / "tests/fake_servers/hold_call.py"
 TIMEOUT = 120
 # record.sh's environment allowlist (D14). Node adds no variable of its own (measured).
 ALLOWLIST = {"PATH", "HOME", "LANG", "MCP_WIRE_LAB"}
@@ -913,6 +914,141 @@ class SdkModernTourTest(unittest.TestCase):
         self.assertNotIn("(no note)", done.stdout)
         self.assertNotIn("(no difference)", done.stdout)
         self.assertIn("~ c2s.server/discover#0", done.stdout)  # the diff is not empty
+
+
+class CancelWindowTest(unittest.TestCase):
+    """Phase 8, P8-FL-5: a slow cancel does not change what a tour records.
+
+    Each tour cancels its long-running call after the first progress notification arrives. The
+    everything server ignores the cancellation, so a cancel that reaches it after the tool has
+    finished lets the tool's result through, one more frame. The tap holds every client frame for
+    700 ms (a slow machine, made certain), so the cancel reaches the server 700 ms after it was
+    sent; the cancelled call must still be one that is running then. The four stdio tours run at
+    once: they spend their time waiting.
+    """
+
+    DELAY_MS = 700  # 0: the tap holds nothing
+    HOLD_S: float | None = None  # a number: the cancelled call is held that long (hold_call.py)
+    TOURS = {
+        "raw-2025": ["python3", "-m", "client", "tour"],
+        "raw-2026": ["python3", "-m", "client", "tour", "--era", "2026-07-28"],
+        "sdk-2025": ["node", "clients/sdk/src/main.ts", "tour"],
+        "sdk-2026": ["node", "clients/sdk/src/main.ts", "tour", "--era", "2026-07-28"],
+    }
+    tmp: Path
+    runs: dict[str, tuple[int | None, str, Path]]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        assert SERVER.is_file(), f"{SERVER} missing: run scripts/bootstrap.sh"
+        cls.tmp = Path(tempfile.mkdtemp(prefix="cancel-window-"))
+        cls.addClassCleanup(shutil.rmtree, cls.tmp, ignore_errors=True)
+        bin_dir = cls.tmp / "bin"
+        bin_dir.mkdir()
+        node = shutil.which("node")
+        assert node is not None, "node not found"
+        (bin_dir / "node").symlink_to(node)
+        procs = {}
+        for name, client in cls.TOURS.items():
+            trace = cls.tmp / f"{name}.jsonl"
+            delay = ["--delay", f"c2s:{cls.DELAY_MS}"] if cls.DELAY_MS else []
+            hold = ([sys.executable, str(HOLD_CALL), str(cls.HOLD_S), "--"]
+                    if cls.HOLD_S is not None else [])
+            server = [
+                sys.executable, "-m", "tap", "--trace", str(trace), *delay, "--", *hold,
+                "env", "-i", f"PATH={bin_dir}:/usr/bin:/bin", f"HOME={cls.tmp}", "LANG=C.UTF-8",
+                "MCP_WIRE_LAB=1", "node", str(SERVER), "stdio",
+            ]
+            procs[name] = (subprocess.Popen(
+                [*client, "--", *server], cwd=ROOT, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, text=True), trace)
+        cls.runs = {}
+        for name, (proc, trace) in procs.items():
+            try:
+                out, err = proc.communicate(timeout=TIMEOUT)
+                code: int | None = proc.returncode
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                out, err = proc.communicate()
+                code = None
+            cls.runs[name] = (code, out + err, trace)
+
+    def test_a_late_cancel_still_stops_the_call(self) -> None:
+        for name, (code, output, trace) in self.runs.items():
+            with self.subTest(tour=name):
+                self.assertEqual(code, 0, output[-2000:])
+                recs = [json.loads(ln) for ln in trace.read_text().splitlines()]
+                cancels = [r["json"]["params"]["requestId"] for r in recs
+                           if r.get("dir") == "c2s"
+                           and r["json"].get("method") == "notifications/cancelled"]
+                self.assertTrue(cancels, "the tour sent no notifications/cancelled")
+                answered = [r["json"] for r in recs
+                            if r.get("dir") == "s2c" and r["json"].get("id") == cancels[0]
+                            and "method" not in r["json"]]
+                self.assertEqual(answered, [], "the server answered the cancelled call")
+                # What C206 states: the cancel is sent after the first progress of the cancelled
+                # call arrives, not before: the trace holds that progress between the call's
+                # request and the cancel.
+                call_at = next(i for i, r in enumerate(recs) if r.get("dir") == "c2s"
+                               and r["json"].get("id") == cancels[0] and "method" in r["json"])
+                cancel_at = next(i for i, r in enumerate(recs) if r.get("dir") == "c2s"
+                                 and r["json"].get("method") == "notifications/cancelled")
+                before_cancel = [r for r in recs[call_at:cancel_at] if r.get("dir") == "s2c"
+                                 and r["json"].get("method") == "notifications/progress"]
+                self.assertTrue(before_cancel, "the tour cancelled before its first progress")
+                # The tour waited for the tool's last progress (the window in which a late
+                # result would come), so a late result would be on the trace.
+                last = [r for r in recs[cancel_at:] if r.get("dir") == "s2c"
+                        and r["json"].get("method") == "notifications/progress"
+                        and r["json"]["params"].get("progress") == 2]
+                self.assertTrue(last, "the tour closed before the call's last progress")
+                # ... and went on only after it: the next frame the client sent is later.
+                follow = next((r for r in recs[cancel_at + 1:]
+                               if r.get("dir") == "c2s" and "json" in r), None)
+                if follow is not None:
+                    self.assertGreater(follow["seq"], last[0]["seq"],
+                                       "the tour went on before the call's last progress")
+                # What C206 states: the cancelled call takes 4 s in 2 steps, so the cancel has 2 s.
+                asked = [r["json"] for r in recs if r.get("dir") == "c2s"
+                         and r["json"].get("id") == cancels[0] and "method" in r["json"]]
+                self.assertEqual([m["params"]["arguments"] for m in asked],
+                                 [{"duration": 4, "steps": 2}])
+                # A late result would be reported: by the raw wire as a dropped late reply, by
+                # the SDK as one more error than the late progress of the cancelled call.
+                if name.startswith("raw"):
+                    self.assertNotIn("late reply", output)
+                else:
+                    errors = [ln for ln in output.splitlines() if ln.startswith("sdk:")]
+                    self.assertEqual(len(errors), 1, errors)
+
+
+class CancelSlowFirstProgressTest(CancelWindowTest):
+    """Phase 8, P8-FL-5 (A51 (3)): the wait for the cancelled call's first progress is longer.
+
+    The wait is the default `NOTE_WAIT` (5 s) plus one step (2 s), 7 s. The cancelled call is held
+    3.5 s on its way to the server (no tap delay), so its first progress arrives 5.5 s or more
+    after the request: later than the default wait, within the longer one. The tours must wait
+    for it, cancel after it, and end as in `CancelWindowTest`, whose checks this class repeats.
+    """
+
+    DELAY_MS = 0
+    HOLD_S = 3.5
+
+    def test_the_first_progress_comes_after_the_default_wait(self) -> None:
+        for name, (code, output, trace) in self.runs.items():
+            with self.subTest(tour=name):
+                self.assertEqual(code, 0, output[-2000:])
+                recs = [json.loads(ln) for ln in trace.read_text().splitlines()]
+                cancels = [r["json"]["params"]["requestId"] for r in recs
+                           if r.get("dir") == "c2s"
+                           and r["json"].get("method") == "notifications/cancelled"]
+                asked = next(r for r in recs if r.get("dir") == "c2s"
+                             and r["json"].get("id") == cancels[0] and "method" in r["json"])
+                first = next(r for r in recs if r.get("dir") == "s2c"
+                             and r["json"].get("method") == "notifications/progress"
+                             and r["seq"] > asked["seq"])
+                waited = (first["t_ns"] - asked["t_ns"]) / 1e9
+                self.assertGreater(waited, 5.0, "the call was not held past the default wait")
 
 
 if __name__ == "__main__":

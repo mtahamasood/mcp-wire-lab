@@ -4,3 +4,5 @@ __pycache__/
 runs/
 .claude/worktrees/
 .claude/review-pending/
+# tools/heavy.py lock, queue and holder record when the repo is not in git
+.heavy.lock*

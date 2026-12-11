@@ -18,7 +18,8 @@ Write down answers before you run anything:
 
 1. A request for a method that does not exist. Does the server answer with a result, an error,
    or nothing? If an error, which code?
-2. A JSON array of two requests on one line (a JSON-RPC batch). Two replies, one error, or
+2. A JSON array of two requests on one line (a JSON-RPC batch; JSON-RPC allows batches, so ask
+   what this server does with one). Two replies, one error, or
    silence? And does the connection survive?
 3. A message with no `"jsonrpc"` member. Same three choices.
 4. You drop a request at the tap so the server never sees it. What does the client see, and
