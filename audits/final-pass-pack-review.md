@@ -13,6 +13,26 @@
 - Rule followed for the fault (D16, C21): this report names neither the fault nor its file nor
   its place. Section 3 says only whether a hint was found on `main`.
 
+## Disposition (D17, as D10's: fixed with a commit and a test, or signed with a reason)
+
+Branch `phase-08-d17-fixes`, on the review's commit. Every finding is fixed; none is signed as an
+accepted limit. The reviewer's text below stands as written; this section is the only addition.
+Per-finding commits are those of the branch (`git log phase-08-d17-fixes`); the merge commit and
+its CI run are cited in Stage E's Result.
+
+| Finding | Severity | Disposition | Test (C row) |
+| --- | --- | --- | --- |
+| D17-1 | major | reproduced, fixed. In both `except BaseException:` branches of `client/http_wire.py` (the POST reader in `_write`, the GET stream thread in `open_stream`) the carrier is removed from `_carriers` (and, for a request, from `_by_request`) and closed before the error goes on. Tests first: the two failed-start tests now also assert that the carrier was closed, its connection object closed (`conn.sock is None`) and `_carriers` and `_by_request` empty, and a third covers a request; all three were red on the old wire (`AssertionError: False is not true` on `carrier.closed`), green after. `python3 -W error::ResourceWarning -m unittest tests.test_client_http`: 2 `ResourceWarning`s before (one socket for each failed-start test), 0 after. CI evidence of the defect: 4 `ResourceWarning`s in every `main` log from run 48688427758 (`7722722`) to run 48729730352 (`15fee0b`); the check of the fix's own CI log is by reading it (below). D6 held for Stage A's three runs and broke after them; Stage A's Result says so in a note | `tests/test_client_http.py::HttpStreamTest::test_join_after_a_reader_failed_to_start`, `::test_a_request_whose_reader_failed_to_start_is_not_left_registered`, `::test_join_after_the_stream_thread_failed_to_start` (C227) |
+| D17-2 | minor | fixed in the pack: 4.3 now tells the owner to work in the main checkout (which has `vendor/` and the SDK's `node_modules`), `git switch learning-check-final`, the test and record commands, and `git switch main` afterwards. The worktree that held the branch was removed by the controller (the branch stays, local only). The check "no worktree on the branch, and one `scripts/record.sh --client tour` that exits 0 on it" is the controller's, when it re-cuts the branch (section 3, note) | none mechanical |
+| D17-3 | minor | fixed by dropping the part the evidence cannot support: no tour, lesson command or fresh trace produces an `http-end` for an abandoned non-stream exchange, so J4 of phase 7 now asks about `http-end` as a fresh `http-tour` trace shows it (five `by server`, one `by client`, lesson 07's cancelled call), and A49's row in part 1 says there is no trace to read and names the test whose trace holds the case. Walkthrough 07's legend now says an `http-end` by `client` also ends a non-stream exchange the client abandoned, and that no tour shows it. No test anchors on the changed wording (grep of `tests/` for each phrase; G4 run on the branch) | none mechanical |
+| D17-4 | minor | fixed. (1) The `tap --http` open item is in `validation.md`'s *Accepted limits* ("Open, owner decision"). (2) P8-MU-3's remainder and P8-MU-7 are in *Accepted limits*, one entry each. (3) Part 5 of the pack lists P8-R7-9, P8-R7-13, P8-MU-3 and P8-MU-7, and says plainly that the limits of method are not repeated there, and why. (4) The Era choice nit's source is recorded: the session-5 Stage E docs review (R-nit, "Optional nit"), in `final-pass-review.md` section 3 as an open optional item, in *Accepted limits*, and in the pack's row | none mechanical (a consistency read) |
+| D17-5 | minor | fixed. Stage E's Result now says D15 merged in `15fee0b` (run 48729730352, `success`, attempt 1, on that commit: checked here), A23 to A53, D16's local branch exists and was never pushed, D17 and its dispositions. The pack's first line no longer says "Draft". Stage E has no closing run until the merge of this branch passes CI: the Result says so, and the merge commit and run ID are added in a follow-up commit (C20) | C20 at Stage E's close |
+| D17-6 | nit | fixed: C173's Mutation cell no longer names `p8-mutate-timeout-kill-late`; it says what replaced it (`p8-mutate-timeout-reap-dropped`, C164). The optional script (each backticked mutant id of a `yes` cell exists in `audits/mutants/*.json`) was not written | none |
+| D17-7 | nit | fixed. (a) The pack says A1 to A22 are settled (A2 to A22 approved, A1 needs no review). (b) 4.2 step 3 gives the same test command as 4.3. (c) C120 and P8-R7-2 say "A row A49" and that `specs/mission.md` has no register row for it, written if the owner accepts it | none |
+
+Not in the findings but asked by section 3's note: after this branch merges, the fault branch is
+re-cut from the new `main` and section 3's search is repeated on it (the controller's step).
+
 ## What I ran
 
 - `gh run view <id> --json conclusion,headSha,attempt,event,workflowName,headBranch,createdAt`
