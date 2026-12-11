@@ -486,7 +486,7 @@ unmutated and a mutated copy) showed that four of the five are not equivalent:
 | --- | --- | --- | --- |
 | `p7-wire-session-any-status` | the client keeps a session id that came with a refused `initialize` (the spec sends it with the `InitializeResult`) and then DELETEs a session it was never given | `HttpWireDetailTest::test_a_session_id_sent_with_a_refused_initialize_is_not_a_session` (C185) | killed; red on the mutant 3 of 3, green on the code |
 | `p7-wire-join-stream-dropped` | `close` returns while the reader of a GET stream the server keeps open (DELETE refused) is still running; only `join` waits for it | `HttpWireDetailTwoTest::test_close_waits_for_the_reader_of_a_get_stream_the_server_keeps_open` (C191); the reader's exit is slowed by 0.4 s in `Carrier.close` and `grace` is 1 s, so the result does not depend on the scheduler | killed; red 3 of 3, green |
-| `p7-open-stop-on-fail` | the watch is still running while the tap writes its own `502`, so a client that reads it and hangs up gets `http-end` by `client` for an exchange the tap answered (9 of 15 runs without a hook) | `WatchEndsWithTheExchangeTest::test_a_502_the_tap_gave_is_not_ended_by_a_client_leaving_after_it` (C183); deterministic by a hook that holds the handler after the `502` until the client has hung up and a watch, if one is running, has reported it (up to 1 s; the code as it is runs no watch and passes whatever the timing) | killed; red 5 of 5, green |
+| `p7-open-stop-on-fail` | the watch is still running while the tap writes its own `502`, so a client that reads it and hangs up gets `http-end` by `client` for an exchange the tap answered (9 of 15 runs without a hook) | `WatchEndsWithTheExchangeTest::test_a_502_the_tap_gave_is_not_ended_by_a_client_leaving_after_it` (C183); deterministic by a hook that holds the handler after the `502` until the client has hung up and a watch, if one is running, has reported it (up to 1 s; with the code as it is the watch is stopped before the `502`, reports nothing, and the test passes whatever the timing) | killed; red 5 of 5, green |
 | `p7-watch-period` | with a 60 s period every finished exchange leaves a watch thread running for up to a minute (30 threads after 30 exchanges on one connection) | `WatchEndsWithTheExchangeTest::test_the_watch_of_a_finished_exchange_ends_soon_on_a_kept_open_connection` (C183); waits for the condition (five watches started, none running) with a 5 s bound that only a failure reaches | killed; red 2 of 2, green |
 
 The four were run again alone in one `mutate.py --only` batch under the lock: 4 killed, each by
@@ -522,9 +522,9 @@ in-process tests of `tests/test_tap_http_pump.py`); their marks were dropped.
   of the failing tests), and the cause is not known: they happened when two mutation batches
   shared the machine, which is one reason the later batches ran one at a time. The test was not
   changed (no cause is visible). A mutant whose only failing test is this one has been re-run alone
-  (the five above); no kill rests on it alone any more.
+  (the four tap mutants above); no kill rests on it alone any more.
 - Closing a client's HTTP session cannot hang up a close-delimited event stream (the review's
-  finding F10): recorded in phase 7's *Accepted limits*, not fixed.
+  finding F10): recorded as P8-MU-8 in phase 8's *Accepted limits*, not fixed.
 - The re-runs after the first full runs (five alone, then four) are beyond the one re-run per file
   that RP6 allows; the over-cap re-runs of this branch and of phase 8 are covered by A53 in
   `audits/autonomous-decisions.md`.

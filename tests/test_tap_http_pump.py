@@ -510,7 +510,8 @@ class WatchEndsWithTheExchangeTest(unittest.TestCase):
         # had already answered (phase 7 requirements: a 502 is `by: tap`). The test holds the
         # handler after the 502 until the client has hung up, then for up to 1 s for a watch to see
         # it: a watch that was not stopped answers within microseconds, so the mutant always shows.
-        # With the code as it is no watch runs: the wait lasts its whole second, nothing can fail.
+        # With the code as it is the watch is stopped before the 502 and reports nothing: the wait
+        # lasts its whole second and nothing can fail.
         proxy = LiveProxy(self, UnixUpstream(self, None))
         written, hung_up, saw = threading.Event(), threading.Event(), threading.Event()
         original_502 = ProxyHandler.answer_502

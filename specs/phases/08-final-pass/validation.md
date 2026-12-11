@@ -184,3 +184,12 @@ it is outside the count.
   pinned server writes LF only; P8-R7-9).
 - Without `POLLRDHUP` (anything but Linux) a client hang-up behind a pipelined request is not
   passed on to the server (P8-R7-13).
+- The raw client cannot hang up a close-delimited event stream (a `text/event-stream` answer with
+  neither `Content-Length` nor chunking, ended by the server closing the connection): `http.client`
+  closes the connection object itself on such an answer, so `Carrier.hang_up` has no socket to shut
+  down, and after `HttpSession.close` the reader of a GET stream the server keeps open is still
+  running and `stream_end` is `None` (the same holds for `abandon` of a POST answered so). Found by
+  the review of the phase 7 mutation run (P8-MU-8); not fixed. Through the tap every answer is
+  chunked or has a `Content-Length`, never close-delimited, and the pinned server chunks its
+  streams, so the lessons and the tours are not affected; a server that closes to end a stream is
+  the open case.

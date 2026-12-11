@@ -124,14 +124,6 @@ stdio path is unchanged (the hook exists only on the HTTP transport).
   (this machine and CI) only.
 - The pinned server answers a GET on the 2026-07-28 path `400`, not the spec's `405` (M13):
   recorded as measured and explained in the walkthrough.
-- The raw client cannot hang up a close-delimited event stream (a `text/event-stream` answer with
-  neither `Content-Length` nor chunking, ended by the server closing the connection): `http.client`
-  closes the connection object itself on such an answer, so `Carrier.hang_up` has no socket to shut
-  down, and after `HttpSession.close` the reader of a GET stream the server keeps open is still
-  running and `stream_end` is `None` (the same holds for `abandon` of a POST answered so).
-  Found by the final-pass review of the phase 7 mutation run (F10, 2026-12-11); not fixed. Through
-  the tap every answer is chunked, and the pinned server chunks its streams, so the lessons and the
-  tours are not affected; a server that closes to end a stream is the open case.
 - Resumability, re-initialising after `404`, keep-alive reuse, the `Mcp-Name` Base64 form,
   fixtures and `matrix` over HTTP: out of scope (D14).
 - The SDK 2.3.1 posts `notifications/cancelled` when it closes a 2026-07-28 subscription over
