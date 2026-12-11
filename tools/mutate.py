@@ -1,7 +1,7 @@
 """Mutation runner: apply one exact text replacement at a time in a temp copy, run a test command.
 
 Usage:
-  python3 tools/mutate.py [--root DIR] [--only ID[,ID]] [--timeout SECONDS] <spec.json>
+  python3 tools/mutate.py [--root DIR] [--only ID[,ID]] [--timeout SECONDS] [--check] <spec.json>
 
 The spec is JSON:
   {"links": ["vendor", "clients/sdk/node_modules"],      optional: paths symlinked, not copied
@@ -12,6 +12,22 @@ The spec is JSON:
                 "equivalent": "reason it cannot change behaviour"}]}
                                                           timeout, note, equivalent: optional;
                                                           a timeout is a positive number of seconds
+
+Setup checks come first, before anything is copied or run: the arguments, the spec, the --only
+ids, DIR is a folder, `runs/` in DIR is empty, every linked path exists, and each mutant's `old`
+occurs exactly once in its `file` in DIR (a file under a linked path is refused: the copy would
+edit the real file through the link). Every mutant that fails the last check is named. --check
+makes these checks only and exits 0 or 2: no lock, no copy, no command.
+
+A run then takes the heavy-run lock (tools/heavy.py, the lock every heavy run of the clone
+shares): unless MCP_LAB_HEAVY_HELD names that lock (the caller holds it), the tool runs itself
+again under `tools/heavy.py run --label "mutate <spec.json>"`, which waits its turn; the second
+run makes the setup checks again holding the lock, so leftovers that appeared in `runs/` while it
+waited stop it. Its commands inherit MCP_LAB_HEAVY_HELD, so a heavy run they start does not
+queue behind this one. The second run is started with this interpreter and no interpreter flags.
+SIGTERM, SIGHUP (and SIGINT) end a run through its cleanup: the running command and everything
+it started are killed and the copy is removed before the tool exits (128+N), so the lock is not
+free while they run.
 
 The tree (git-tracked and untracked-but-not-ignored files; every file if DIR is not a git
 repo) is copied once into a temp dir, and the real tree is never touched. Each distinct command
@@ -34,8 +50,8 @@ survived (command passed), equivalent (marked, and survived), error.
 Prints a Markdown table, then
 `mutants: N killed: K survived: S errors: E equivalent: Q`.
 Exit codes: 0 every mutant killed or equivalent, 1 a survivor not marked equivalent or an error,
-2 usage or setup problem (bad spec, leftovers in `runs/` before a command, a file not restored
-byte for byte, red baseline). Exit 2 stops the run.
+2 usage or setup problem (a failed setup check, leftovers in `runs/` before a command, a file not
+restored byte for byte, red baseline). Exit 2 stops the run.
 """
 
 from __future__ import annotations
@@ -56,6 +72,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_TIMEOUT = 300.0
+ROOT = Path(__file__).resolve().parent.parent
 TAG_VAR = "MUTATE_RUN_TAG"
 USAGE = __doc__ or ""
 
@@ -133,11 +150,82 @@ def make_copy(root: Path, dest: Path, links: list[str]) -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, target)
     for x in linked:
+        src = root / x  # check_setup has made sure it exists
+        (dest / x).parent.mkdir(parents=True, exist_ok=True)
+        (dest / x).symlink_to(src.resolve())
+
+
+def text_problems(root: Path, links: list[str], mutants: list[dict[str, Any]]) -> list[str]:
+    """One line per mutant whose `old` is not exactly once in its file in the real tree."""
+    linked = {Path(x).as_posix().strip("/") for x in links}
+    problems = []
+    for m in mutants:
+        path = root / m["file"]
+        names = {Path(m["file"]).as_posix(), *(p.as_posix() for p in Path(m["file"]).parents)}
+        if names & linked:
+            problems.append(f"{m['id']}: {m['file']} is under a linked path, not copied")
+        elif not path.is_file():
+            problems.append(f"{m['id']}: no such file: {m['file']}")
+        elif (found := path.read_bytes().count(m["old"].encode())) != 1:
+            problems.append(f"{m['id']}: old text occurs {found} times in {m['file']}")
+    return problems
+
+
+def check_setup(
+    root: Path, spec_path: Path, only: set[str] | None
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Every check that needs no copy and no command (SetupError); the links and mutants."""
+    links, mutants = load_spec(spec_path)
+    if only is not None:
+        unknown = only - {m["id"] for m in mutants}
+        if unknown:
+            raise SetupError(f"--only names unknown ids: {', '.join(sorted(unknown))}")
+        mutants = [m for m in mutants if m["id"] in only]
+    if not root.is_dir():
+        raise SetupError(f"not a directory: {root}")
+    found = leftovers(root / "runs")
+    if found:
+        raise SetupError(
+            f"runs/ in {root} has leftovers ({', '.join(found[:3])}); "
+            "they can make a mutant look killed. Remove them and start again."
+        )
+    for x in links:
         src = root / x
         if not src.exists():
             raise SetupError(f"link path does not exist: {x}")
-        (dest / x).parent.mkdir(parents=True, exist_ok=True)
-        (dest / x).symlink_to(src.resolve())
+    problems = text_problems(root, links, mutants)
+    if problems:
+        raise SetupError(
+            "each mutant's old text must occur exactly once in its file:\n  "
+            + "\n  ".join(problems)
+        )
+    return links, mutants
+
+
+def lock_is_held() -> bool:
+    """True if MCP_LAB_HEAVY_HELD names this clone's heavy lock (the caller holds it)."""
+    if not (ROOT / "tools" / "heavy.py").is_file():
+        raise SetupError(f"a run needs {ROOT / 'tools' / 'heavy.py'} (the heavy-run lock)")
+    sys.path.insert(0, str(ROOT))  # run as a script: find `tools`
+    from tools.heavy import HELD, lock_path
+
+    held = os.environ.get(HELD, "")
+    return bool(held) and os.path.realpath(held) == str(lock_path(os.environ, ROOT))
+
+
+def run_under_lock(argv: list[str], spec_path: str) -> int:
+    """Run this tool again, with the same arguments, under tools/heavy.py (which queues for the
+    lock); returns only if that cannot start."""
+    heavy = ROOT / "tools" / "heavy.py"
+    command = [sys.executable, str(heavy), "run", "--label", f"mutate {spec_path}", "--",
+               sys.executable, str(Path(__file__).resolve()), *argv[1:]]
+    print("mutate: setup checks passed; queuing for the heavy lock", file=sys.stderr, flush=True)
+    sys.stdout.flush()
+    try:
+        os.execv(sys.executable, command)
+    except OSError as e:
+        print(f"mutate: cannot run {heavy}: {e}", file=sys.stderr)
+    return 2
 
 
 def fresh_runs(copy: Path) -> None:
@@ -308,7 +396,22 @@ def table(rows: list[tuple[str, str, str, float, str]]) -> str:
     return "\n".join(lines)
 
 
+def exit_on_signal(signum: int, _frame: object) -> None:
+    """SIGTERM or SIGHUP: leave through the cleanup (finally blocks), as Ctrl-C does."""
+    sys.exit(128 + signum)
+
+
 def main(argv: list[str]) -> int:
+    stops = (signal.SIGTERM, signal.SIGHUP)
+    before = [signal.signal(s, exit_on_signal) for s in stops]
+    try:
+        return run(argv)
+    finally:
+        for s, handler in zip(stops, before, strict=True):
+            signal.signal(s, handler)
+
+
+def run(argv: list[str]) -> int:
     args = argv[1:]
     if args[:1] in (["-h"], ["--help"]):
         print(USAGE.strip())
@@ -317,10 +420,14 @@ def main(argv: list[str]) -> int:
     only: set[str] | None = None
     timeout = DEFAULT_TIMEOUT
     spec_path: str | None = None
+    check_only = False
     i = 0
     while i < len(args):
         a = args[i]
-        if a in ("--root", "--only", "--timeout"):
+        if a == "--check":
+            check_only = True
+            i += 1
+        elif a in ("--root", "--only", "--timeout"):
             if i + 1 >= len(args):
                 return usage_error(f"{a} needs a value")
             value = args[i + 1]
@@ -343,20 +450,14 @@ def main(argv: list[str]) -> int:
         return usage_error("missing spec file")
     root = root.resolve()
     try:
-        links, mutants = load_spec(Path(spec_path))
-        if only is not None:
-            unknown = only - {m["id"] for m in mutants}
-            if unknown:
-                raise SetupError(f"--only names unknown ids: {', '.join(sorted(unknown))}")
-            mutants = [m for m in mutants if m["id"] in only]
-        if not root.is_dir():
-            raise SetupError(f"not a directory: {root}")
-        found = leftovers(root / "runs")
-        if found:
-            raise SetupError(
-                f"runs/ in {root} has leftovers ({', '.join(found[:3])}); "
-                "they can make a mutant look killed. Remove them and start again."
-            )
+        # Under the lock (held by the caller, or by heavy.py for the run below), these checks
+        # run again once it is held: runs/ may have filled while the run waited.
+        links, mutants = check_setup(root, Path(spec_path), only)
+        if check_only:
+            print(f"mutate: setup checks passed: {len(mutants)} mutants")
+            return 0
+        if not lock_is_held():
+            return run_under_lock(argv, spec_path)
         with tempfile.TemporaryDirectory(prefix="mutate-") as tmp:
             copy = Path(tmp) / "tree"
             copy.mkdir()

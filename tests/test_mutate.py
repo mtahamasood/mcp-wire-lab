@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import importlib.util
+import io
 import json
 import os
 import shlex
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -56,6 +61,26 @@ class MutateTest(unittest.TestCase):
     ) -> dict[str, Any]:
         return {"id": id, "file": "calc.py", "old": old, "new": new, "command": CMD, **extra}
 
+    @property
+    def lock(self) -> Path:
+        """This test's own heavy lock, so no test queues on (or holds) the clone's real one."""
+        return Path(self._tmp.name) / "heavy.lock"
+
+    def tool_argv(
+        self, mutants: list[dict[str, Any]], *args: str, links: list[str] | None = None
+    ) -> list[str]:
+        spec = Path(self._tmp.name) / "spec.json"
+        spec.write_text(json.dumps({"links": links or [], "mutants": mutants}))
+        return [sys.executable, str(MUTATE), "--root", str(self.proj), *args, str(spec)]
+
+    def tool_env(self, env: dict[str, str] | None = None, held: bool = True) -> dict[str, str]:
+        """The tool's environment: this test's lock, held by the caller unless `held` is False."""
+        env = {**(os.environ if env is None else env), "MCP_LAB_HEAVY_LOCK": str(self.lock)}
+        env.pop("MCP_LAB_HEAVY_HELD", None)
+        if held:
+            env["MCP_LAB_HEAVY_HELD"] = str(self.lock)
+        return env
+
     def run_tool(
         self,
         mutants: list[dict[str, Any]],
@@ -63,15 +88,14 @@ class MutateTest(unittest.TestCase):
         links: list[str] | None = None,
         env: dict[str, str] | None = None,
         timeout: float = 120,
+        held: bool = True,
     ) -> subprocess.CompletedProcess[str]:
-        spec = Path(self._tmp.name) / "spec.json"
-        spec.write_text(json.dumps({"links": links or [], "mutants": mutants}))
         return subprocess.run(
-            [sys.executable, str(MUTATE), "--root", str(self.proj), *args, str(spec)],
+            self.tool_argv(mutants, *args, links=links),
             capture_output=True,
             text=True,
             timeout=timeout,
-            env=env,
+            env=self.tool_env(env, held),
         )
 
     def python_command(self, code: str, *argv: str) -> str:
@@ -95,12 +119,31 @@ class MutateTest(unittest.TestCase):
         self.assertIn("mutants: 1 killed: 0 survived: 1 errors: 0", done.stdout)
 
     def test_missing_or_ambiguous_text_is_an_error(self) -> None:
-        (self.proj / "calc.py").write_text(CALC + "# a + b\n")
-        done = self.run_tool([self.mutant("AMB"), self.mutant("GONE", old="not there", new="x")])
-        self.assertEqual(done.returncode, 1)
-        self.assertIn("mutants: 2 killed: 0 survived: 0 errors: 2", done.stdout)
-        self.assertRegex(done.stdout, r"\| AMB \| calc.py \| error \|")
-        self.assertRegex(done.stdout, r"\| GONE \| calc.py \| error \|")
+        # The setup check finds each text once in the real tree (see the test below); a copy
+        # that differs from it (the tree changed after the check) still gives an error row per
+        # mutant, not a run, and the run exits 1. Run in this process, with the copy changed.
+        (self.proj / "calc.py").write_text(CALC + "# marker\n")
+        real_copy = mutate.make_copy
+
+        def changed_copy(root: Path, dest: Path, links: list[str]) -> None:
+            real_copy(root, dest, links)
+            target = dest / "calc.py"
+            target.write_text(target.read_text().replace("# marker", "# a + b"))
+
+        argv = self.tool_argv([self.mutant("AMB"), self.mutant("GONE", old="# marker", new="x")])
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(mutate, "make_copy", changed_copy),
+            mock.patch.object(mutate, "run_under_lock", side_effect=AssertionError("queued")),
+            mock.patch.dict(os.environ, self.tool_env(), clear=True),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            code = mutate.main(argv[1:])
+        self.assertEqual(code, 1, err.getvalue())
+        self.assertIn("mutants: 2 killed: 0 survived: 0 errors: 2", out.getvalue())
+        self.assertRegex(out.getvalue(), r"\| AMB \| calc.py \| error \|.*occurs 2 times")
+        self.assertRegex(out.getvalue(), r"\| GONE \| calc.py \| error \|.*occurs 0 times")
 
     def test_restores_original_and_checks_with_cmp(self) -> None:
         before = (self.proj / "calc.py").read_bytes()
@@ -501,6 +544,269 @@ class MutateTest(unittest.TestCase):
             outer, _, inner = value.partition(":")
             self.assertEqual(outer, "outer-run", value)
             self.assertGreaterEqual(len(inner), 16, value)
+
+    # -- Setup checks before the heavy lock, and the lock (P8-OPS-1, P8-OPS-3, A52) ----------
+
+    def hold_lock(self) -> int:
+        """Take this test's heavy lock, as another heavy run would hold it; the descriptor."""
+        fd = os.open(self.lock, os.O_RDWR | os.O_CREAT, 0o644)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return fd
+
+    def tickets(self) -> list[Path]:
+        return sorted(Path(f"{self.lock}.queue").glob("*.json"))
+
+    def start_tool(self, mutants: list[dict[str, Any]], *args: str) -> subprocess.Popen[str]:
+        """The tool started in the background with this test's lock, not held by the caller."""
+        proc = subprocess.Popen(
+            self.tool_argv(mutants, *args),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=self.tool_env(held=False),
+        )
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        return proc
+
+    def wait_for_ticket(self, proc: subprocess.Popen[str]) -> None:
+        deadline = time.monotonic() + 30
+        while not self.tickets():
+            self.assertIsNone(proc.poll(), "the tool ended instead of queuing for the lock")
+            self.assertLess(time.monotonic(), deadline, "the tool never queued for the lock")
+            time.sleep(0.05)
+
+    def marker_command(self, marker: Path) -> str:
+        """A passing command that appends the MCP_LAB_HEAVY_HELD it was given to `marker`."""
+        return self.python_command(
+            "import os, sys; "
+            "open(sys.argv[1], 'a').write(os.environ.get('MCP_LAB_HEAVY_HELD', '-') + '\\n')",
+            str(marker),
+        )
+
+    def test_text_not_found_exactly_once_in_the_tree_is_refused_before_anything_runs(
+        self,
+    ) -> None:
+        # C223: each mutant's text is looked for in the real tree before the copy, the lock and
+        # the baseline: twice, never, a file that is not there, and a file under a linked path
+        # (the copy would edit the real file through the link) each stop the run with exit 2,
+        # and the message names every such mutant, not only the first.
+        (self.proj / "calc.py").write_text(CALC + "# a + b\n")
+        (self.proj / "lib").mkdir()
+        (self.proj / "lib" / "util.py").write_text("x = 1\n")
+        marker = Path(self._tmp.name) / "marker.txt"
+        command = self.marker_command(marker)
+        mutants = [
+            self.mutant("AMB", command=command),
+            self.mutant("GONE", old="not there", new="x", command=command),
+            self.mutant("NOFILE", command=command) | {"file": "nofile.py"},
+            self.mutant("LINKED", old="x = 1", new="x = 2", command=command)
+            | {"file": "lib/util.py"},
+            self.same_effect("FINE", command=command),
+        ]
+        done = self.run_tool(mutants, links=["lib"])
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertEqual(done.stdout, "")
+        self.assertIn("AMB: old text occurs 2 times in calc.py", done.stderr)
+        self.assertIn("GONE: old text occurs 0 times in calc.py", done.stderr)
+        self.assertIn("NOFILE: no such file: nofile.py", done.stderr)
+        self.assertIn("LINKED: lib/util.py is under a linked path", done.stderr)
+        self.assertNotIn("FINE", done.stderr)
+        self.assertFalse(marker.exists(), "a command ran")
+        self.assertEqual((self.proj / "lib" / "util.py").read_text(), "x = 1\n")
+
+    def test_check_runs_only_the_setup_checks(self) -> None:
+        # C224: --check makes every setup check and nothing else: no lock, no copy, no
+        # command; exit 0 when they pass, 2 when one fails. Run in this process, with the copy,
+        # the commands and the lock replaced by failures.
+        argv = self.tool_argv([self.mutant("M1"), self.same_effect("M2")], "--check")
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(mutate, "make_copy", side_effect=AssertionError("copied")),
+            mock.patch.object(mutate, "run_command", side_effect=AssertionError("ran")),
+            mock.patch.object(mutate, "run_under_lock", side_effect=AssertionError("queued")),
+            mock.patch.dict(os.environ, self.tool_env(held=False), clear=True),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            self.assertEqual(mutate.main(argv[1:]), 0, err.getvalue())
+            self.assertIn("setup checks passed: 2 mutants", out.getvalue())
+            (self.proj / "runs").mkdir()
+            (self.proj / "runs" / "old-run").mkdir()
+            self.assertEqual(mutate.main(argv[1:]), 2)
+            self.assertIn("runs/", err.getvalue())
+
+    def test_check_and_setup_problems_do_not_wait_for_the_lock(self) -> None:
+        # C224, P8-OPS-3: while another run holds the lock, --check answers at once, and a
+        # run with a setup problem fails at once instead of queuing (and later failing in its
+        # turn): an unknown --only id, a root that is not a folder, a link to nothing, and
+        # leftovers in runs/.
+        self.hold_lock()
+        marker = Path(self._tmp.name) / "marker.txt"
+        good = [self.same_effect("M1", command=self.marker_command(marker))]
+        done = subprocess.run(
+            self.tool_argv(good, "--check"),
+            capture_output=True, text=True, timeout=30, env=self.tool_env(held=False),
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        file_root = Path(self._tmp.name) / "a-file"
+        file_root.write_text("")
+        cases = [
+            (self.tool_argv(good, "--only", "NOPE"), "--only names unknown ids: NOPE"),
+            (self.tool_argv(good, "--root", str(file_root)), "not a directory"),
+            (self.tool_argv(good, links=["nowhere"]), "link path does not exist: nowhere"),
+        ]
+        for argv, message in cases:
+            with self.subTest(message=message):
+                done = subprocess.run(
+                    argv, capture_output=True, text=True, timeout=30,
+                    env=self.tool_env(held=False),
+                )
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn(message, done.stderr)
+        (self.proj / "runs").mkdir()
+        (self.proj / "runs" / "old-run").mkdir()
+        for args in ((), ("--check",)):
+            with self.subTest(args=args):
+                done = subprocess.run(
+                    self.tool_argv(good, *args), capture_output=True, text=True, timeout=30,
+                    env=self.tool_env(held=False),
+                )
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("runs/", done.stderr)
+        self.assertEqual(self.tickets(), [])
+        self.assertFalse(marker.exists(), "a command ran")
+
+    def test_a_run_waits_for_the_heavy_lock_and_its_commands_run_holding_it(self) -> None:
+        # C225, P8-OPS-1: a run whose caller does not hold the lock queues for it (through
+        # tools/heavy.py) and runs nothing while another run holds it; once it is free the run
+        # goes on, and its commands get MCP_LAB_HEAVY_HELD naming the lock, so a heavy run they
+        # start (a gate, this tool) does not queue behind the run that started it.
+        fd = self.hold_lock()
+        marker = Path(self._tmp.name) / "marker.txt"
+        proc = self.start_tool([self.same_effect("M1", command=self.marker_command(marker))])
+        self.wait_for_ticket(proc)
+        time.sleep(0.5)
+        self.assertIsNone(proc.poll(), "the tool did not wait for the lock")
+        self.assertFalse(marker.exists(), "a command ran before the lock was free")
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        out, err = proc.communicate(timeout=60)
+        self.assertEqual(proc.returncode, 0, out + err)
+        self.assertIn("heavy: acquired", err)
+        self.assertIn("mutants: 1 killed: 0 survived: 0 errors: 0 equivalent: 1", out)
+        held = marker.read_text().splitlines()
+        self.assertEqual(held, [os.path.realpath(self.lock)] * 2)  # the baseline, the mutant
+
+    def test_runs_leftovers_that_appear_while_it_waits_stop_the_run(self) -> None:
+        # C225, P8-OPS-3: runs/ is checked again once the lock is held, as a run that held it
+        # (a failing gate) may have left entries there while this one waited.
+        fd = self.hold_lock()
+        marker = Path(self._tmp.name) / "marker.txt"
+        proc = self.start_tool([self.same_effect("M1", command=self.marker_command(marker))])
+        self.wait_for_ticket(proc)
+        (self.proj / "runs").mkdir()
+        (self.proj / "runs" / "left-by-the-holder").mkdir()
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        out, err = proc.communicate(timeout=60)
+        self.assertEqual(proc.returncode, 2, out + err)
+        self.assertIn("heavy: acquired", err)
+        self.assertIn("left-by-the-holder", err)
+        self.assertFalse(marker.exists(), "a command ran")
+
+    def test_a_run_whose_caller_holds_another_lock_still_queues(self) -> None:
+        # C225: MCP_LAB_HEAVY_HELD must name this lock; naming another (a test's, another
+        # clone's) does not skip the queue.
+        fd = self.hold_lock()
+        marker = Path(self._tmp.name) / "marker.txt"
+        argv = self.tool_argv([self.same_effect("M1", command=self.marker_command(marker))])
+        env = {**self.tool_env(held=False),
+               "MCP_LAB_HEAVY_HELD": str(Path(self._tmp.name) / "other.lock")}
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                env=env)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        self.wait_for_ticket(proc)
+        self.assertFalse(marker.exists(), "a command ran before the lock was free")
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        out, err = proc.communicate(timeout=60)
+        self.assertEqual(proc.returncode, 0, out + err)
+        self.assertEqual(marker.read_text().splitlines(), [os.path.realpath(self.lock)] * 2)
+
+    def stopped_run(self, how: str) -> tuple[int, int, Path]:
+        """A run (not held by its caller) whose baseline command sleeps, stopped as `how` says:
+        SIGTERM or SIGHUP to the tool, or `heavy.py run --timeout`. Exit code, the command's
+        pid, and the TMPDIR the tool used for its copy."""
+        tmpdir = Path(self._tmp.name) / "tmpdir"
+        tmpdir.mkdir()
+        pid_file = Path(self._tmp.name) / "command.pid"
+        command = self.python_command(
+            "import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid())); "
+            "time.sleep(120)",
+            str(pid_file),
+        )
+        argv = self.tool_argv([self.same_effect("M1", command=command)])
+        if how == "timeout":
+            argv = [sys.executable, str(MUTATE.parent / "heavy.py"), "run", "--timeout", "3",
+                    "--", *argv]
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                env={**self.tool_env(held=False), "TMPDIR": str(tmpdir)})
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        deadline = time.monotonic() + 30
+        while not pid_file.exists() or not pid_file.read_text():
+            self.assertIsNone(proc.poll(), "the tool ended before its command started")
+            self.assertLess(time.monotonic(), deadline, "the command never started")
+            time.sleep(0.05)
+        command_pid = int(pid_file.read_text())
+        if how != "timeout":
+            proc.send_signal(getattr(signal, how))
+        proc.communicate(timeout=60)
+        return proc.returncode, command_pid, tmpdir
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_a_stopped_run_leaves_no_command_and_no_copy(self) -> None:
+        # C226: SIGTERM or SIGHUP to a run, or heavy.py's --timeout (SIGTERM to the run's
+        # group), ends it through its cleanup: when it exits, and so before the lock is free,
+        # the running command is dead and the temporary copy is gone.
+        expected = {"SIGTERM": 128 + signal.SIGTERM, "SIGHUP": 128 + signal.SIGHUP,
+                    "timeout": 124}
+        for how, code in expected.items():
+            with self.subTest(how):
+                self.setUp()
+                returncode, command_pid, tmpdir = self.stopped_run(how)
+                self.assertEqual(returncode, code)
+                self.assertFalse(pid_alive(command_pid), "the command outlived the run")
+                self.assertEqual(sorted(p.name for p in tmpdir.iterdir()), [], "copy left")
+
+    def test_help_and_check_need_no_heavy_py(self) -> None:
+        # C224: the tool alone (no tools/heavy.py beside it) still prints its usage and makes
+        # its checks; only a run needs the lock.
+        alone = Path(self._tmp.name) / "alone" / "tools"
+        alone.mkdir(parents=True)
+        shutil.copy2(MUTATE, alone / "mutate.py")
+        done = subprocess.run([sys.executable, str(alone / "mutate.py"), "--help"],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        argv = self.tool_argv([self.mutant("M1")], "--check")
+        argv[1] = str(alone / "mutate.py")
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=30,
+                              env=self.tool_env(held=False))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        argv.remove("--check")
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=30,
+                              env=self.tool_env(held=False))
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("heavy.py", done.stderr)
+
+    def test_a_run_whose_caller_holds_the_lock_runs_at_once(self) -> None:
+        # C225: MCP_LAB_HEAVY_HELD naming the lock (the gate, or heavy.py run, started this
+        # run) means the lock is already held for it: no queue, no wait.
+        self.hold_lock()
+        done = self.run_tool([self.same_effect("M1")], timeout=60)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertNotIn("heavy:", done.stderr)
+        self.assertEqual(self.tickets(), [])
 
 
 def pid_alive(pid: int) -> bool:

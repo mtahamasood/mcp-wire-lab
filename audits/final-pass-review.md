@@ -13,6 +13,7 @@ Sections:
    the results of `mutants-07.json`.
 3. Test flakes after Stage A (builder: Opus 5.5): disposition table and the measurements.
 4. Findings of the mutation run of phase 8's own code (`phase-08-mutants-08`): P8-MU-1 to P8-MU-7.
+5. Heavy runs on the shared machine (builder: Opus 5.5): incidents of session 6 and their fixes.
 
 ## 1. Phases 5 and 6
 
@@ -1291,3 +1292,70 @@ Branch `phase-08-mutants-08`, `audits/mutants/phase-08.json`; the table and the 
 | P8-MU-5 | minor | reproduced as a gap, fixed. Review F4: `p8-httpwire-version-reset` was signed equivalent on the assumption that the only response under the initialize id is the initialize reply. In manual mode the user types the ids, so a later request can reuse the id; its result has no `protocolVersion`, and the mutant then drops `MCP-Protocol-Version` from every later POST (the reviewer's reading, confirmed by the new test: red on the mutant with `None != '2025-11-25'`). The sign is removed and the test kills the mutant | `a6c6156`; `tests/test_client_http.py::HttpWireTest::test_a_later_reply_under_the_initialize_id_does_not_change_the_version` (C64) |
 | P8-MU-6 | minor | closed (2026-12-11): 50 of 50 runs pass after the C222 fix. Cause, likely: the C222 join-before-start race (`HttpWire.join` joined a reader thread that was not yet started: a `RuntimeError` in `session.close` during the test's cleanup); the original error text was not kept, so this is inferred from the traceback of the same test captured in a gate run on `main`. Evidence: `python3 -m unittest tests.test_client_http.HttpStreamTest` 50 times under 4 busy processes, one hold of the shared lock, every output kept, 0 failures. There was no pre-fix control: the runs show the test is stable under load now, not that C222 was the cause. Original finding, as first recorded: Review F5: `HttpStreamTest::test_get_stream_delivers_requests_and_notifications` errored once in the full run, on the unmutated logic of `p8-httpwire-receivers-not-discarded` (killed 18.2 s, equivalent 18.3 s alone), while other builders' tests ran. The tool keeps only the `ERROR:` line, so the cause is not recorded. The reviewer ruled out the final queue race (`client/wire.py` puts the message on the queue before the callback that the test waits on); what is left are the 5 s session timeout (`HttpSession.connect(..., timeout=5)`) on `initialize` or a handler's `tools/list`, and `session.close` in cleanup (a DELETE while the GET stream waits). Any of them can trip on a slow shared CI runner: treat it as a likely CI flake. Not run 50 times under `stress` in this round (budget); the next CI failure of this test should keep the traceback | no commit; the verdict of `p8-httpwire-receivers-not-discarded` is the quiet run's |
 | P8-MU-7 | minor | accepted, not reproduced. Review F6: (a) a pid can exit and be reused between the read of `/proc/<pid>/environ` (or `stat`) and `os.kill`; the window is microseconds and `pid_max` is large; `pidfd_open` then re-check then `pidfd_send_signal` would close it. (b) A daemon a command starts on demand (gpg-agent, a git credential-cache daemon, ssh-agent) inherits the tag and is killed after the command, even if the user's other sessions then use it; no phase 8 command starts one. Tag matching is exact (`uuid4` hex, split on `:`) and the tool skips its own pid, so an inner run cannot match an outer tag, while the outer run kills what the inner one started. Recorded in C173 | no commit |
+
+## 5. Heavy runs on the shared machine
+
+### Disposition
+
+Branch `phase-08-heavy-lock`. In phase 8 session 6, parallel agents shared one 4-CPU machine and
+serialized their heavy runs (mutation batches, gates, timing tests) with an ad-hoc `flock` on a
+scratch file. Findings are numbered `P8-OPS-<n>`. The design is A52 in
+`audits/autonomous-decisions.md`; the C rows (provisional numbers C215 onward) are in
+`specs/phases/08-final-pass/validation.md`. The tool is `tools/heavy.py`; `scripts/gate.sh` uses it.
+
+| Finding | Severity | Disposition | Fix and test (C row) |
+| --- | --- | --- | --- |
+| P8-OPS-1 | major | A mutation run started before the lock rule existed and ran unlocked; two other heavy runs overlapped it, so its verdicts could not be trusted and were re-run (1 of 59 changed). Fixed for the gate: `scripts/gate.sh` takes the lock itself, so it cannot run unlocked by being started the wrong way, and `heavy.py status` flags any running `tools/mutate.py` or `scripts/gate.sh` whose environment lacks `MCP_LAB_HEAVY_HELD` as `UNLOCKED`. Part B: `tools/mutate.py` takes the lock itself after its setup checks, re-running under `heavy.py` unless its caller holds the lock | `tests/test_heavy.py::HeavyRunTest::test_two_runs_never_overlap`, `tests/test_heavy.py::HeavyStatusTest::test_status_flags_an_unlocked_mutation_run`, `tests/test_gate.py::GateLockTest::test_g1_to_g3_run_before_the_gate_queues_for_the_lock`, `tests/test_mutate.py::MutateTest::test_a_run_waits_for_the_heavy_lock_and_its_commands_run_holding_it` (C215, C219, C220, C225) |
+| P8-OPS-2 | major | flock has no order or priority: long batches (about 40-80 min) took the lock ahead of short merge-blocking jobs, and one agent's batch was stopped three times to swap them. Fixed: waiters are served by priority (high, normal, low), then by queue time; `--priority` or `MCP_LAB_HEAVY_PRIORITY=high` puts a short run first. Priority never stops the holder, so no batch is interrupted | `tests/test_heavy.py::HeavyRunTest::test_high_waiter_runs_before_an_earlier_normal_waiter`, `tests/test_heavy.py::HeavyRunTest::test_equal_priority_waiters_run_in_queue_order` (C216) |
+| P8-OPS-3 | minor | A short job took the lock, then failed at once on a setup problem (leftovers in `runs/` from an earlier gate, which `tools/mutate.py` refuses) and lost its turn to a 40-minute batch. Fixed for the gate: G1-G3 (provenance, lint, types) run before it queues, and a passing gate removes the entries that appeared in `runs/` while it ran (whoever made them); a failing gate keeps them for reading and prints how many it left. Part B: `tools/mutate.py` makes every setup check (spec, `--only` ids, `runs/`, links, each mutant's text once in the real tree) before it queues, makes them again once it holds the lock, and gains a `--check` that makes them without the lock | `tests/test_gate.py::GateRunsCleanupTest::test_success_removes_only_the_new_entries`, `tests/test_gate.py::GateRunsCleanupTest::test_failure_keeps_new_entries_and_says_how_many`, `tests/test_mutate.py::MutateTest::test_check_and_setup_problems_do_not_wait_for_the_lock`, `tests/test_mutate.py::MutateTest::test_runs_leftovers_that_appear_while_it_waits_stop_the_run` (C220, C221, C223, C224, C225) |
+| P8-OPS-4 | minor | Nobody could see the holder or the queue without `lsof` and `ps`. Fixed: `python3 tools/heavy.py status` prints the holder (label, pid, alive or dead, the command's pid, command, since), the queue in serving order and the unlocked runs; a waiter prints its position and the holder when it starts waiting and when its position changes | `tests/test_heavy.py::HeavyStatusTest::test_status_shows_holder_and_queue` (C219) |
+| P8-OPS-5 | minor | accepted limit (review F6). A process that a command left running and that kept the lock's descriptor (a shell's `&` job) holds the lock after the command ends, as with flock(1), and no waiter is served until it exits. Before, `status` and the waiters said only `holder: none recorded`; now, when the lock is held and no live holder is recorded, they say a process the last command left running may hold it. Naming the process would need a scan of `/proc/*/fd` (waiters hold the file open too); not done. Python and node children do not keep the descriptor, so the gate and `tools/mutate.py` do not cause it | `tests/test_heavy.py::HeavyStatusTest::test_status_says_when_the_lock_is_held_with_no_holder_recorded` (C219; Accepted limits in `validation.md`) |
+| P8-OPS-6 | minor | accepted limit (review F14, third part). A signal that reaches `heavy.py` between the start of its command and the moment it records the command's group stops `heavy.py` (128+N) without passing the signal on, so that command runs on. The window is the few microseconds after `Popen` returns; closing it means blocking the signals around `Popen` and unblocking them in the child, which `subprocess` does not offer without a `preexec_fn` | none (Accepted limits in `validation.md`) |
+
+The lock lasts as long as the command, not the wrapper: the command inherits the locked
+descriptor, so a killed `heavy.py` does not free a lock its command (or a descendant that keeps
+the descriptor) still holds
+(`tests/test_heavy.py::HeavyRunTest::test_killed_holder_keeps_the_lock_until_its_command_exits`,
+C215).
+
+Part B moved the check of the real `runs/` from `main` into `check_setup` in `tools/mutate.py`, so
+the text of mutant `p8-mutate-root-runs-unchecked` (`audits/mutants/phase-08.json`) lost four
+spaces of indentation; it was re-anchored with the same replacement (`if found:` to `if False:`)
+and the same intent. Every other mutant of `audits/mutants/*.json` still finds its text exactly
+once (`python3 tools/mutate.py --check` passes on each file). The setup check reads each target
+file in a way that does not repeat `make_copy`'s link test, so `p8-mutate-link-prefix` and
+`p8-mutate-link-exact` keep their text and their meaning.
+
+### Review round (Opus 5.5, xhigh)
+
+The review of the branch at `bf29564` (verdict: merge after fixes; 2 major, 8 minor, 4 nit) and
+what was done. Tests were written first; the red run had 9 failures and 2 errors, and every test
+that was green before the fix kills one of the review's mutants (see the table after this one).
+
+| Finding | Severity | Disposition | Fix and test (C row) |
+| --- | --- | --- | --- |
+| F1 | major | fixed. `test_status_shows_holder_and_queue` left its holder job running: the test now finishes its holder and both waiters, every `HeavyCase` cleanup opens the gates, waits for each logged job to end and fails if one outlives the test (killing it, after checking its command line), and a job exits if its folder is gone. No `job.py` was left after any later run | `tests/test_heavy.py::HeavyCase._stop` (D6) |
+| F2 | major | fixed. SIGTERM to a mutation run (or `heavy.py --timeout`) killed `tools/mutate.py` without its cleanup: its test command ran on, the copy stayed, and the lock was free while the command ran. SIGTERM and SIGHUP now exit through the cleanup (128+N), as Ctrl-C does | `tests/test_mutate.py::MutateTest::test_a_stopped_run_leaves_no_command_and_no_copy` (C226) |
+| F3 | minor | fixed. `scripts/gate.sh --after-preflight` ran G4 onward unlocked; it now exits 2 unless `MCP_LAB_HEAVY_HELD` names the lock (`heavy.py held`), and `--help` marks it internal | `tests/test_gate.py::GateStubTest::test_after_preflight_refuses_to_run_without_the_lock` (C220) |
+| F4 | minor | fixed. The gate's lock and cleanup tests read the script's text; they are now behaviour tests on a copy of the gate with stubbed checks and a lock of their own (same names), and mutate.py has a test that a `MCP_LAB_HEAVY_HELD` naming another lock still queues | `tests/test_gate.py::GateStubTest::test_g1_to_g3_run_before_the_gate_queues_for_the_lock`, `test_gate_lists_runs_before_g4_and_cleans_up_on_exit`, `tests/test_mutate.py::MutateTest::test_a_run_whose_caller_holds_another_lock_still_queues` (C220, C221, C225) |
+| F5 | minor | fixed. Tests for the SIGKILL after the grace, the grace, a signal while queued, a reused pid and a zombie ticket, the holder record's removal, and barging (`wait_turn` in this process, `try_lock` recorded: a waiter at position 2 never tries it) | `tests/test_heavy.py::HeavyRunTest::test_timeout_kills_a_command_that_ignores_sigterm`, `test_timeout_gives_the_command_its_grace_before_sigkill`, `test_a_signal_while_queued_stops_the_waiter`, `test_tickets_of_a_reused_pid_or_a_zombie_are_pruned`, `test_two_runs_never_overlap`, `tests/test_heavy.py::WaitTurnTest::test_a_waiter_behind_the_head_never_tries_the_lock` (C216, C218, C215) |
+| F6 | minor | accepted limit, with a hint in `status` and the waiters' lines (P8-OPS-5) | C219 |
+| F7 | minor | fixed. A stopped waiter (state `T`/`t`) is ordered after the running ones and marked `(stopped)` in `status` | `tests/test_heavy.py::HeavyRunTest::test_a_stopped_waiter_at_the_head_does_not_block_the_queue` (C216) |
+| F8 | minor | fixed. SIGHUP and SIGQUIT are forwarded like SIGTERM; A52, the gate's `--help` and the README say that the command has a session of its own: SIGINT, SIGTERM, SIGHUP and SIGQUIT to the wrapper (or its group) reach it through `heavy.py`, and only SIGKILL or SIGSTOP to the wrapper do not (wording corrected in review round 2, R2-2) | `tests/test_heavy.py::HeavyRunTest::test_sighup_is_forwarded_to_the_command`, `test_a_signal_while_queued_stops_the_waiter` (C218) |
+| F9 | minor | fixed. The command gets `MCP_LAB_HEAVY_LOCK` as the absolute lock path | `tests/test_heavy.py::HeavyRunTest::test_a_relative_lock_path_is_the_same_lock_for_a_nested_run` (C217) |
+| F10 | minor | fixed (records). A52 states part B's departure from D8 (exit 2 for the run instead of an error row and exit 1), why, and how to overrule | A52 |
+| F11 | nit | fixed. A52 and this section: descendants count only if they keep the descriptor; README and the test docstring: the lock is per clone; P8-OPS-3, README, `--help`, C221: the gate removes the entries that appeared in `runs/` while it ran | none (wording) |
+| F12 | nit | fixed. `tools.heavy` is imported only for a run; `--help` and `--check` work without `tools/heavy.py`, and a run without it exits 2 naming it. The second run uses the same interpreter without its flags (said in the usage) | `tests/test_mutate.py::MutateTest::test_help_and_check_need_no_heavy_py` (C224) |
+| F13 | nit | fixed. A test with a real clone and a second worktree | `tests/test_heavy.py::LockPathTest::test_two_worktrees_of_one_clone_share_the_lock` (C215) |
+| F14 | nit | (1) fixed: the timeout test gives its job 3 s, not 1; (2) fixed: a partial ticket (`.<ticket>.<pid>.tmp`) whose writer is dead is removed; (3) accepted limit (P8-OPS-6) | `tests/test_heavy.py::HeavyRunTest::test_timeout_kills_the_group_and_exits_124`, `test_dead_tickets_are_pruned` (C216, C218) |
+
+The review's 13 mutants (10 of `tools/heavy.py`, 2 of `scripts/gate.sh`, 1 of `tools/mutate.py`),
+11 of which survived on the reviewed code, and 8 more for the code of this round were added to
+`audits/mutants/phase-08.json` (now 253) and run once under the shared lock
+(`python3 tools/mutate.py --only <the 21 ids> audits/mutants/phase-08.json`, which queued for
+the heavy lock itself): **21 killed, 0 survived**; the rows are in `audits/mutation-final-pass.md`,
+*Phase 8*. In that run `p8-heavy-no-holder-hint` was also reported by
+`HeavyRunTest::test_equal_priority_waiters_run_in_queue_order`, a test the mutant cannot reach: it
+read the third waiter's stderr as soon as its ticket appeared, before the waiter had printed its
+position. The test now waits for the line (a test race of part A, not a verdict change: the mutant
+is killed by its own test).
