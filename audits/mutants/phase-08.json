@@ -1697,6 +1697,207 @@
    "command": "python3 -m unittest tests.test_mutate",
    "note": "C173: the outer run's tag is not read",
    "timeout": 60
+  },
+  {
+   "id": "p8-cancel-raw-duration",
+   "file": "client/tour.py",
+   "old": "CANCEL_CALL = {\"duration\": 4, \"steps\": 2}",
+   "new": "CANCEL_CALL = {\"duration\": 1, \"steps\": 2}",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours' cancelled call takes 1 s, not 4 s (the cancel has 0.5 s)",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-steps",
+   "file": "client/tour.py",
+   "old": "CANCEL_CALL = {\"duration\": 4, \"steps\": 2}",
+   "new": "CANCEL_CALL = {\"duration\": 4, \"steps\": 4}",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours' cancelled call has 4 steps, not 2",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-call-literal",
+   "file": "client/tour.py",
+   "old": "\"arguments\": dict(CANCEL_CALL),",
+   "new": "\"arguments\": {\"duration\": 1, \"steps\": 2},",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours send the old call (1 s in 2 steps), not CANCEL_CALL",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-first-wait-step-only",
+   "file": "client/tour.py",
+   "old": "CANCEL_FIRST_WAIT = NOTE_WAIT + CANCEL_CALL[\"duration\"] / CANCEL_CALL[\"steps\"]",
+   "new": "CANCEL_FIRST_WAIT = CANCEL_CALL[\"duration\"] / CANCEL_CALL[\"steps\"]",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the wait for the first progress is the step alone (2 s), without the 5 s on top, so a request held 700 ms misses it",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-first-wait-default",
+   "file": "client/tour.py",
+   "old": "self.wait_for_progress(\"tour-cancel\", 1, CANCEL_FIRST_WAIT)",
+   "new": "self.wait_for_progress(\"tour-cancel\", 1)",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the wait for the first progress is the default NOTE_WAIT, not CANCEL_FIRST_WAIT",
+   "timeout": 180,
+   "equivalent": "the wait is only an upper bound on when the first progress arrives, and the default wait (NOTE_WAIT, 5 s) is still longer than the step (2 s) plus the 700 ms the test's tap holds the request; the two differ only for a progress later than that, which no test of C206 makes"
+  },
+  {
+   "id": "p8-cancel-raw-no-wait",
+   "file": "client/tour.py",
+   "old": "        self.wait_for_progress(\"tour-cancel\", 1, CANCEL_FIRST_WAIT)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours cancel at once, without waiting for the first progress",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-wait-second",
+   "file": "client/tour.py",
+   "old": "self.wait_for_progress(\"tour-cancel\", 1, CANCEL_FIRST_WAIT)",
+   "new": "self.wait_for_progress(\"tour-cancel\", 2, CANCEL_FIRST_WAIT)",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours cancel after the second progress, not the first",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-not-sent",
+   "file": "client/tour.py",
+   "old": "sent = self.session.cancel(pending, \"the tour cancels after the first progress\")",
+   "new": "sent = True",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours do not send the cancellation",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-duration",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "const CANCEL_CALL = { duration: 4, steps: 2 };",
+   "new": "const CANCEL_CALL = { duration: 1, steps: 2 };",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour's cancelled call takes 1 s, not 4 s (the cancel has 0.5 s)",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-steps",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "const CANCEL_CALL = { duration: 4, steps: 2 };",
+   "new": "const CANCEL_CALL = { duration: 4, steps: 4 };",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour's cancelled call has 4 steps, not 2",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-call-literal",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "arguments: CANCEL_CALL },",
+   "new": "arguments: { duration: 1, steps: 2 } },",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour sends the old call (1 s in 2 steps), not CANCEL_CALL",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-first-wait-step-only",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "const CANCEL_FIRST_WAIT = NOTE_WAIT + (CANCEL_CALL.duration / CANCEL_CALL.steps) * 1000;",
+   "new": "const CANCEL_FIRST_WAIT = (CANCEL_CALL.duration / CANCEL_CALL.steps) * 1000;",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour's wait for the first progress is the step alone (2 s), without the 5 s on top, so a request held 700 ms misses it",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-first-wait-default",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": "> progressSeen, NOTE_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT",
+   "timeout": 180,
+   "equivalent": "the wait is only an upper bound on when the first progress arrives, and the default wait (NOTE_WAIT, 5 s) is still longer than the step (2 s) plus the 700 ms the test's tap holds the request; the two differ only for a progress later than that, which no test of C206 makes"
+  },
+  {
+   "id": "p8-cancel-sdk-no-wait",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": ">= progressSeen, CANCEL_FIRST_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour cancels at once, without waiting for a first progress",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-not-aborted",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "    controller.abort(CANCEL_REASON);\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour never aborts the call, so no cancellation is sent",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-duration",
+   "file": "clients/sdk/src/era.ts",
+   "old": "const CANCEL_CALL = { duration: 4, steps: 2 };",
+   "new": "const CANCEL_CALL = { duration: 1, steps: 2 };",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour's cancelled call takes 1 s, not 4 s (the cancel has 0.5 s)",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-steps",
+   "file": "clients/sdk/src/era.ts",
+   "old": "const CANCEL_CALL = { duration: 4, steps: 2 };",
+   "new": "const CANCEL_CALL = { duration: 4, steps: 4 };",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour's cancelled call has 4 steps, not 2",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-call-literal",
+   "file": "clients/sdk/src/era.ts",
+   "old": "arguments: CANCEL_CALL },",
+   "new": "arguments: { duration: 1, steps: 2 } },",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour sends the old call (1 s in 2 steps), not CANCEL_CALL",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-first-wait-step-only",
+   "file": "clients/sdk/src/era.ts",
+   "old": "const CANCEL_FIRST_WAIT = NOTE_WAIT + (CANCEL_CALL.duration / CANCEL_CALL.steps) * 1000;",
+   "new": "const CANCEL_FIRST_WAIT = (CANCEL_CALL.duration / CANCEL_CALL.steps) * 1000;",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour's wait for the first progress is the step alone (2 s), without the 5 s on top, so a request held 700 ms misses it",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-first-wait-default",
+   "file": "clients/sdk/src/era.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": "> progressSeen, NOTE_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT",
+   "timeout": 180,
+   "equivalent": "the wait is only an upper bound on when the first progress arrives, and the default wait (NOTE_WAIT, 5 s) is still longer than the step (2 s) plus the 700 ms the test's tap holds the request; the two differ only for a progress later than that, which no test of C206 makes"
+  },
+  {
+   "id": "p8-cancel-era-no-wait",
+   "file": "clients/sdk/src/era.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": ">= progressSeen, CANCEL_FIRST_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour cancels at once, without waiting for a first progress",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-not-aborted",
+   "file": "clients/sdk/src/era.ts",
+   "old": "    controller.abort(CANCEL_REASON);\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour never aborts the call, so no cancellation is sent",
+   "timeout": 180
   }
  ]
 }

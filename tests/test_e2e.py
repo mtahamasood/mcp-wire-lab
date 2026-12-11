@@ -982,6 +982,16 @@ class CancelWindowTest(unittest.TestCase):
                             if r.get("dir") == "s2c" and r["json"].get("id") == cancels[0]
                             and "method" not in r["json"]]
                 self.assertEqual(answered, [], "the server answered the cancelled call")
+                # What C206 states: the cancel is sent after the first progress of the cancelled
+                # call arrives, not before: the trace holds that progress between the call's
+                # request and the cancel.
+                call_at = next(i for i, r in enumerate(recs) if r.get("dir") == "c2s"
+                               and r["json"].get("id") == cancels[0] and "method" in r["json"])
+                cancel_at = next(i for i, r in enumerate(recs) if r.get("dir") == "c2s"
+                                 and r["json"].get("method") == "notifications/cancelled")
+                before_cancel = [r for r in recs[call_at:cancel_at] if r.get("dir") == "s2c"
+                                 and r["json"].get("method") == "notifications/progress"]
+                self.assertTrue(before_cancel, "the tour cancelled before its first progress")
                 # What C206 states: the cancelled call takes 4 s in 2 steps, so the cancel has 2 s.
                 asked = [r["json"] for r in recs if r.get("dir") == "c2s"
                          and r["json"].get("id") == cancels[0] and "method" in r["json"]]
