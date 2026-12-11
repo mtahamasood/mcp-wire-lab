@@ -23,9 +23,9 @@ class Doc03Test(unittest.TestCase):
         self.assertNotIn("A deadlock: the reader would wait", text)
         self.assertNotIn("the reader is itself busy answering", text)
         # what the worker thread buys, per the C2 test: a slow handler must not stall the reader
-        answer = text[text.index("3. No deadlock"):]
-        self.assertIn("slow handler", answer[:900])
+        answer = text[text.index("3. A slow handler"):]
         self.assertIn("reader", answer[:900])
+        self.assertIn("no deadlock in this client", answer[:900].lower())
 
     def test_walkthrough_03_elicit_number_matches_schema_ts(self) -> None:
         if not SCHEMA_TS.exists():
