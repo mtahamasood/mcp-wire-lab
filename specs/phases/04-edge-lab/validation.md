@@ -62,6 +62,8 @@ frame or claiming `forwarded: true`; the first non-matching frame dropped.
 
 ### Owner learning check (LP6)
 
+*Superseded by phase 8 (register row 2026-11-14, learning check superseded): the combined learning check in `audits/owner-review-pack.md` replaces this one. Kept for the record.*
+
 Answers by the owner only; open until answered (LP5).
 
 1. *Explain.* Record `edge-duplicate-id` fresh and, without the walkthrough, say which reply

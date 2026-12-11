@@ -185,7 +185,7 @@ against the pinned server. The blocks fail if a future pin changes the behaviour
 **1. Leave the GET stream out.** `--no-stream` skips it. The server's `roots/list` request, which
 only that stream can carry, never arrives, and the tour says so. The block starts the tap and the
 server by hand (as `scripts/record.sh` does), runs the tour, and stops them; its trace goes to a
-temporary folder:
+temporary folder (if you stop half way, the tap and the server keep running in the background: run `kill -INT "$tap_pid"; rm -r "$dir"`; experiment 4 works the same way). The block:
 
 <!-- run -->
 ```console

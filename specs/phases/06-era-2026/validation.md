@@ -107,6 +107,8 @@ on this machine (Node 24.22.0) against the pinned, built server:
 
 ### Owner learning check (LP6)
 
+*Superseded by phase 8 (register row 2026-11-14, learning check superseded): the combined learning check in `audits/owner-review-pack.md` replaces this one. Kept for the record.*
+
 Optional (register row 2026-10-21, learning check). Answers by the owner only.
 
 1. *Explain.* Record `scripts/record.sh --client tour-2026 lc6` and, from `tap.show` alone,
