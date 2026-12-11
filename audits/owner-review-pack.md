@@ -263,7 +263,7 @@ Not decisions to accept or overrule, but things the project leaves as they are. 
 | P8-OPS-5 | A process a command leaves running with the lock's descriptor (a shell `&` job) keeps the lock after the command ends, as with `flock(1)`; `heavy.py status` now says so. | | |
 | P8-OPS-6 | A signal to `heavy.py` in the few microseconds after its command starts stops `heavy.py` without reaching the command. | | |
 | `tap --http` leak | Under `tap --http` the real server gets nothing on stdin, so a tap killed with SIGKILL leaves it running. Fixing it changes `tap/http.py`, which the phase 7 mutation run covers, so it needs your decision and a re-run of `audits/mutants/phase-07.json`. | | |
-| Lesson 06 nit | Optional: lesson 06 has no section called "Era choice"; the era choice is read in the walkthrough's source tour, and J2 above now says so. Say whether the lesson should name it. | | |
+| Phase 6 Era choice nit | Optional: the *Era choice* bullet in phase 6's requirements (its recon section) lists what the first message pins, but does not mention a request with no envelope that is not `initialize`; the server classifies that as legacy, so it pins the 2025 era too. An omission, not a contradiction. Say whether the bullet should name it (a wording correction to a closed record, under a new register row). | | |
 
 ## 6. Close
 
