@@ -16,6 +16,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests/fixtures"
 SERVER = ROOT / "vendor/servers/src/everything/dist/index.js"
+HOLD_CALL = ROOT / "tests/fake_servers/hold_call.py"
 TIMEOUT = 120
 # record.sh's environment allowlist (D14). Node adds no variable of its own (measured).
 ALLOWLIST = {"PATH", "HOME", "LANG", "MCP_WIRE_LAB"}
@@ -926,7 +927,8 @@ class CancelWindowTest(unittest.TestCase):
     once: they spend their time waiting.
     """
 
-    DELAY_MS = 700
+    DELAY_MS = 700  # 0: the tap holds nothing
+    HOLD_S: float | None = None  # a number: the cancelled call is held that long (hold_call.py)
     TOURS = {
         "raw-2025": ["python3", "-m", "client", "tour"],
         "raw-2026": ["python3", "-m", "client", "tour", "--era", "2026-07-28"],
@@ -949,9 +951,11 @@ class CancelWindowTest(unittest.TestCase):
         procs = {}
         for name, client in cls.TOURS.items():
             trace = cls.tmp / f"{name}.jsonl"
+            delay = ["--delay", f"c2s:{cls.DELAY_MS}"] if cls.DELAY_MS else []
+            hold = ([sys.executable, str(HOLD_CALL), str(cls.HOLD_S), "--"]
+                    if cls.HOLD_S is not None else [])
             server = [
-                sys.executable, "-m", "tap", "--trace", str(trace),
-                "--delay", f"c2s:{cls.DELAY_MS}", "--",
+                sys.executable, "-m", "tap", "--trace", str(trace), *delay, "--", *hold,
                 "env", "-i", f"PATH={bin_dir}:/usr/bin:/bin", f"HOME={cls.tmp}", "LANG=C.UTF-8",
                 "MCP_WIRE_LAB=1", "node", str(SERVER), "stdio",
             ]
@@ -982,6 +986,28 @@ class CancelWindowTest(unittest.TestCase):
                             if r.get("dir") == "s2c" and r["json"].get("id") == cancels[0]
                             and "method" not in r["json"]]
                 self.assertEqual(answered, [], "the server answered the cancelled call")
+                # What C206 states: the cancel is sent after the first progress of the cancelled
+                # call arrives, not before: the trace holds that progress between the call's
+                # request and the cancel.
+                call_at = next(i for i, r in enumerate(recs) if r.get("dir") == "c2s"
+                               and r["json"].get("id") == cancels[0] and "method" in r["json"])
+                cancel_at = next(i for i, r in enumerate(recs) if r.get("dir") == "c2s"
+                                 and r["json"].get("method") == "notifications/cancelled")
+                before_cancel = [r for r in recs[call_at:cancel_at] if r.get("dir") == "s2c"
+                                 and r["json"].get("method") == "notifications/progress"]
+                self.assertTrue(before_cancel, "the tour cancelled before its first progress")
+                # The tour waited for the tool's last progress (the window in which a late
+                # result would come), so a late result would be on the trace.
+                last = [r for r in recs[cancel_at:] if r.get("dir") == "s2c"
+                        and r["json"].get("method") == "notifications/progress"
+                        and r["json"]["params"].get("progress") == 2]
+                self.assertTrue(last, "the tour closed before the call's last progress")
+                # ... and went on only after it: the next frame the client sent is later.
+                follow = next((r for r in recs[cancel_at + 1:]
+                               if r.get("dir") == "c2s" and "json" in r), None)
+                if follow is not None:
+                    self.assertGreater(follow["seq"], last[0]["seq"],
+                                       "the tour went on before the call's last progress")
                 # What C206 states: the cancelled call takes 4 s in 2 steps, so the cancel has 2 s.
                 asked = [r["json"] for r in recs if r.get("dir") == "c2s"
                          and r["json"].get("id") == cancels[0] and "method" in r["json"]]
@@ -994,6 +1020,35 @@ class CancelWindowTest(unittest.TestCase):
                 else:
                     errors = [ln for ln in output.splitlines() if ln.startswith("sdk:")]
                     self.assertEqual(len(errors), 1, errors)
+
+
+class CancelSlowFirstProgressTest(CancelWindowTest):
+    """Phase 8, P8-FL-5 (A51 (3)): the wait for the cancelled call's first progress is longer.
+
+    The wait is the default `NOTE_WAIT` (5 s) plus one step (2 s), 7 s. The cancelled call is held
+    3.5 s on its way to the server (no tap delay), so its first progress arrives 5.5 s or more
+    after the request: later than the default wait, within the longer one. The tours must wait
+    for it, cancel after it, and end as in `CancelWindowTest`, whose checks this class repeats.
+    """
+
+    DELAY_MS = 0
+    HOLD_S = 3.5
+
+    def test_the_first_progress_comes_after_the_default_wait(self) -> None:
+        for name, (code, output, trace) in self.runs.items():
+            with self.subTest(tour=name):
+                self.assertEqual(code, 0, output[-2000:])
+                recs = [json.loads(ln) for ln in trace.read_text().splitlines()]
+                cancels = [r["json"]["params"]["requestId"] for r in recs
+                           if r.get("dir") == "c2s"
+                           and r["json"].get("method") == "notifications/cancelled"]
+                asked = next(r for r in recs if r.get("dir") == "c2s"
+                             and r["json"].get("id") == cancels[0] and "method" in r["json"])
+                first = next(r for r in recs if r.get("dir") == "s2c"
+                             and r["json"].get("method") == "notifications/progress"
+                             and r["seq"] > asked["seq"])
+                waited = (first["t_ns"] - asked["t_ns"]) / 1e9
+                self.assertGreater(waited, 5.0, "the call was not held past the default wait")
 
 
 if __name__ == "__main__":

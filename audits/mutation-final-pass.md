@@ -23,7 +23,7 @@ results of those runs.
 | 5 | `audits/mutants/phase-05.json` | 31 | 31 | 0 | 0 | 2026-11-14 |
 | 6 | `audits/mutants/phase-06.json` | 68 | 65 | 3 | 0 | 2026-11-14 |
 | 7 | `audits/mutants/phase-07.json` | 211 | 198 | 13 | 0 | 2026-12-03, 2026-12-11 |
-| 8 | `audits/mutants/phase-08.json` | 205 | 179 | 26 | 0 | 2026-12-03; re-runs of the changed ids 2026-12-11 |
+| 8 | `audits/mutants/phase-08.json` | 232 | 206 | 26 | 0 | 2026-12-03; re-runs of the changed ids 2026-12-11; the 27 `p8-cancel-*` ids 2026-12-11 |
 
 The first run of phase 5 gave 27 killed and 4 survivors; of phase 6, 53 killed and 15 survivors.
 The survivors were disposed as the sections below list, and each file was run again, in full, with
@@ -550,13 +550,13 @@ in-process tests of `tests/test_tap_http_pump.py`); their marks were dropped.
   the phase 8 mutation work of `tools/mutate.py`). The children of these runs were killed by hand.
 <!-- END phase 7 -->
 
-## Phase 8: `tools/mutate.py` and `clients/sdk/src/order.ts`
+## Phase 8: `tools/mutate.py`, `clients/sdk/src/order.ts` and the other claim code of phase 8
 
 <!-- BEGIN phase 8 -->
 Run on 2026-12-03 from branch `phase-08-mutants-08` (tip before this report: the commit that holds
 the mutants file); 193 mutants then (161 killed, 32 equivalent, 0 survivors). The review of that run
 (`audits/final-pass-review.md`, P8-MU-2 to P8-MU-7) found five mutants of the new kill code signed
-equivalent wrongly and other gaps, and changed `tools/mutate.py`; the spec now has 205 mutants (the
+equivalent wrongly and other gaps, and changed `tools/mutate.py`; the spec then had 205 mutants (the
 `p8-mutate-timeout-kill-late` line no longer exists; thirteen were added). The 84 mutants that the
 change can reach (the 83 `p8-mutate-*` and `p8-httpwire-version-reset`) were run again on 2026-12-11
 under the shared lock (`--only`), and a second review round (R2-1: the group must be killed by one
@@ -570,8 +570,9 @@ progress; the red, green and mutation runs recorded here were made on that code 
 
 The first run was `python3 tools/mutate.py --root . audits/mutants/phase-08.json` with
 `vendor/` and `clients/sdk/node_modules` linked, Node 24.22.0, 193 mutants. The merged result of
-all the runs, one row per mutant: **205 mutants, 179 killed, 26
-equivalent, 0 survivors, 0 errors.** The 26 equivalent ones are signed in the file with the
+all the runs, one row per mutant: **232 mutants, 206 killed, 26
+equivalent, 0 survivors, 0 errors** (the 205 of the runs above, 179 killed and 26 equivalent, and the
+27 `p8-cancel-*` mutants of C206, below: all 27 killed). The 26 equivalent ones are signed in the file with the
 reason (the `equivalent` field, repeated in the table); each still ran, and none was killed by a test
 (one that is, would say so in its row). A mutant is run with the command of the code it changes:
 
@@ -583,6 +584,7 @@ reason (the `equivalent` field, repeated in the table); each still ran, and none
 | `clients/sdk/src/order.ts` | 17 | `node --test clients/sdk/test/order.test.ts` |
 | `clients/sdk/src/client.ts`, `era.ts`, `steps.ts`, `tour.ts`, `server_tour.ts` | 21 | `node --test clients/sdk/test/close.test.ts` |
 | `clients/sdk/src/listen.ts`, `client.ts`, `era.ts` | 20 | `node --test clients/sdk/test/listen.test.ts` |
+| `client/tour.py`, `clients/sdk/src/tour.ts`, `clients/sdk/src/era.ts` (the cancelled call, C206) | 27 | `python3 -m unittest tests.test_e2e.CancelWindowTest` (24), `python3 -m unittest tests.test_e2e.CancelSlowFirstProgressTest` (the three `-first-wait-default`) |
 
 The Node tests do
 not name the failing test in the tool's output, so a Node row names the test file. A test marked (new)
@@ -805,6 +807,33 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-mutate-tag-nested-dropped` | C173 | `tools/mutate.py` | a run inside another run drops the outer run's tag, so the outer cannot find what the inner started | killed | `tests/test_mutate.py::MutateTest::test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (new) |
 | `p8-mutate-tag-exact-only` | C173 | `tools/mutate.py` | a tag is found only when it is the whole value, not one of a nest of tags | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_that_ended_is_not_waited_for_while_a_child_holds_its_output` (new) (+1 more) |
 | `p8-mutate-tag-outer-ignored` | C173 | `tools/mutate.py` | the outer run's tag is not read | killed | `tests/test_mutate.py::MutateTest::test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (new) |
+| `p8-cancel-raw-duration` | C206 | `client/tour.py` | the raw tours' cancelled call takes 1 s, not 4 s (the cancel has 0.5 s) | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-raw-steps` | C206 | `client/tour.py` | the raw tours' cancelled call has 4 steps, not 2 | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-raw-call-literal` | C206 | `client/tour.py` | the raw tours send the old call (1 s in 2 steps), not CANCEL_CALL | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-raw-first-wait-step-only` | C206 | `client/tour.py` | the wait for the first progress is the step alone (2 s), without the 5 s on top, so a request held 700 ms misses it | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-raw-first-wait-default` | C206 | `client/tour.py` | the wait for the first progress is the default NOTE_WAIT, not CANCEL_FIRST_WAIT: a first progress between 5 s and 7 s after the request is not waited for | killed | `tests/test_e2e.py::CancelSlowFirstProgressTest::test_the_first_progress_comes_after_the_default_wait` (new), `tests/test_e2e.py::CancelSlowFirstProgressTest::test_a_late_cancel_still_stops_the_call` (new) |
+| `p8-cancel-raw-no-wait` | C206 | `client/tour.py` | the raw tours cancel at once, without waiting for the first progress | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` (the assertion that the cancel follows the cancelled call's first progress is new) |
+| `p8-cancel-raw-wait-second` | C206 | `client/tour.py` | the raw tours cancel after the second progress, not the first | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-raw-not-sent` | C206 | `client/tour.py` | the raw tours do not send the cancellation | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-sdk-duration` | C206 | `clients/sdk/src/tour.ts` | the SDK tour's cancelled call takes 1 s, not 4 s (the cancel has 0.5 s) | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-sdk-steps` | C206 | `clients/sdk/src/tour.ts` | the SDK tour's cancelled call has 4 steps, not 2 | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-sdk-call-literal` | C206 | `clients/sdk/src/tour.ts` | the SDK tour sends the old call (1 s in 2 steps), not CANCEL_CALL | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-sdk-first-wait-step-only` | C206 | `clients/sdk/src/tour.ts` | the SDK tour's wait for the first progress is the step alone (2 s), without the 5 s on top, so a request held 700 ms misses it | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-sdk-first-wait-default` | C206 | `clients/sdk/src/tour.ts` | the SDK tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT: a first progress between 5 s and 7 s after the request is not waited for | killed | `tests/test_e2e.py::CancelSlowFirstProgressTest::test_the_first_progress_comes_after_the_default_wait` (new), `tests/test_e2e.py::CancelSlowFirstProgressTest::test_a_late_cancel_still_stops_the_call` (new) |
+| `p8-cancel-sdk-no-wait` | C206 | `clients/sdk/src/tour.ts` | the SDK tour cancels at once, without waiting for a first progress | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-sdk-not-aborted` | C206 | `clients/sdk/src/tour.ts` | the SDK tour never aborts the call, so no cancellation is sent | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-era-duration` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour's cancelled call takes 1 s, not 4 s (the cancel has 0.5 s) | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-era-steps` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour's cancelled call has 4 steps, not 2 | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-era-call-literal` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour sends the old call (1 s in 2 steps), not CANCEL_CALL | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-era-first-wait-step-only` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour's wait for the first progress is the step alone (2 s), without the 5 s on top, so a request held 700 ms misses it | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-era-first-wait-default` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT: a first progress between 5 s and 7 s after the request is not waited for | killed | `tests/test_e2e.py::CancelSlowFirstProgressTest::test_the_first_progress_comes_after_the_default_wait` (new), `tests/test_e2e.py::CancelSlowFirstProgressTest::test_a_late_cancel_still_stops_the_call` (new) |
+| `p8-cancel-era-no-wait` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour cancels at once, without waiting for a first progress | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-era-not-aborted` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour never aborts the call, so no cancellation is sent | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-raw-no-last-wait` | C206 | `client/tour.py` | the raw tours do not wait for the cancelled call's last progress, so a late result would never be seen | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` (the assertions that the trace holds the call's last progress, and that the next client frame comes after it, are new) |
+| `p8-cancel-sdk-no-last-wait` | C206 | `clients/sdk/src/tour.ts` | the SDK tour does not wait for the cancelled call's late progress, so a late result would never be seen | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-era-no-last-wait` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour does not wait for the cancelled call's late progress, so a late result would never be seen | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` (the assertion that the next client frame comes after the call's last progress is new) |
+| `p8-cancel-sdk-wait-second` | C206 | `clients/sdk/src/tour.ts` | the SDK tour cancels after the second progress, not the first | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
+| `p8-cancel-era-wait-second` | C206 | `clients/sdk/src/era.ts` | the SDK 2026 tour cancels after the second progress, not the first | killed | `tests/test_e2e.py::CancelWindowTest::test_a_late_cancel_still_stops_the_call` |
 
 ### Survivors of the runs before this one, and what became of them
 
@@ -828,11 +857,15 @@ The mutants were widened in several partial runs (the file grew from the reviewe
 | `p8-httpwire-post-wait-unbounded`, `p8-httpwire-join-no-stream`, `p8-httpwire-join-timeout-each`, `p8-httpwire-join-no-timeout` | the bounds of the wait and of `join` (P8-FL-3, P8-FL-6) were not timed by a test | killed by new tests of C172 (`test_next_post_waits_no_longer_*`, `test_join_*`) |
 | `p8-handlers-*` hang mutants (4) | the suite hung instead of failing, so the run timed out | the test rig's `Rig.read` now gives up after 5 s (see Findings); killed by assertion |
 | `p8-httpwire-post-wait-notifications-only` | the one survivor of the first full run: no test sent a reply or a junk line and then a POST | killed by new `HttpWireTest::test_next_post_waits_for_a_reply_and_a_junk_line_too` (C174); also killed by `HttpModesTest::test_manual_reports_a_late_refusal_before_closing` |
+| `p8-cancel-raw-no-wait` | the raw tours' cancel could be sent before the first progress: the test checked the server's silence and the call's arguments, and the server stops the call whenever the cancel reaches it (the SDK tours fail without the wait, by their late-progress check) | killed by a new assertion in `CancelWindowTest` (C206): the trace holds the cancelled call's first progress between its request and the cancel |
+| `p8-cancel-raw-first-wait-default`, `-sdk-`, `-era-` | signed equivalent in the first run (a first progress later than 2.7 s is made by no test of C206); the review (CM-1) showed that wrong: A51 (3) specifies the longer wait, and a first progress between 5 s and 7 s after the request (the tap's `--delay c2s:4000` in the probe) makes the raw tour fail with the default wait | killed by new `CancelSlowFirstProgressTest` (the cancelled call is held 3.5 s by `tests/fake_servers/hold_call.py`: the first progress arrives 5.5 s or more after the request) |
+| `p8-cancel-raw-no-last-wait`, `p8-cancel-era-no-last-wait` | the raw tours' wait for the cancelled call's last progress was not pinned: with it gone the tour closed before a late result could come, and the "no reply", "no late reply" checks passed vacuously (review CM-2); the 2026 SDK tour's wait survived the first form of the assertion too, as its later steps take long enough for the late progress to come anyway | killed by new assertions in `CancelWindowTest`: the trace holds the call's last progress (progress 2) after the cancel, and the next frame the client sends comes after it |
 | `p8-mutate-tag-*`, `-kill-*`, `-proc-*`, `-timeout-reap-dropped`, `-session-*`, `-end-kill-dropped` (the C173 mutants of the new kill code) | none survived the run of the C173 block; two are signed equivalent with their reason (`p8-mutate-proc-own-pid`, `p8-mutate-kill-no-pause`), and the review's five wrongly signed ones are killed (P8-MU-2, R2-1) | see C173 |
 
 ### Findings
 
 - No spec gap: every survivor was a missing test of behaviour the spec states, or equivalent.
+- The 27 `p8-cancel-*` mutants of C206 (the cancelled call's 4 s in 2 steps, the wait for the first progress and for the last, the cancel after the first, in `client/tour.py`, `clients/sdk/src/tour.ts` and `era.ts`) were run on 2026-12-11 with `--only`, under the shared lock. The first run had 22: 18 killed, 3 signed equivalent (`-first-wait-default`) and one survivor (`p8-cancel-raw-no-wait`, above), which a new assertion kills. The review of that run (CM-1, CM-2, CM-4) showed the three signs wrong (the longer wait is specified, A51 (3), and a test can pin it), found the raw tours' wait for the last progress unmutated and the SDK tours without a `wait-second` mutant; five mutants were added, the three signs dropped, and the eight ids run again: seven killed and `p8-cancel-era-no-last-wait` a survivor (its later steps take long enough for the late progress to arrive anyway), which a stronger assertion kills (the next client frame comes after the call's last progress; the four `no-wait` and `no-last-wait` ids run again: killed). The `-first-wait-step-only` ones are killed by the 700 ms hold: the first progress cannot arrive before 2.7 s, after the mutant's 2 s wait. The HTTP upstream's parent-exit check (C207) is test-rig code and is not mutated (C207 is marked `not claim code`, RP3).
 - **P8-MU-1** (`tools/mutate.py`, fixed): a child in a session of its own outlived a timeout and
   held the pipe; a mutated suite left children behind. Found by the first red run of the
   `p8-mutate-*` block (stray `sleep` processes). Fixed by an environment tag found through
@@ -863,7 +896,7 @@ The mutants were widened in several partial runs (the file grew from the reviewe
   clears the tag and calls `setsid`) is in C173.
 - **P8-MU-5** (review F4, fixed): `p8-httpwire-version-reset` was signed equivalent; a later reply
   under the `initialize` id could change the version, and a test now pins that (killed).
-- **P8-MU-6** (open: the stream test's error under load was not reproduced) and **P8-MU-7** (accepted:
+- **P8-MU-6** (closed: the stream test's error under load was most likely the join-before-start race of C222; 50 of 50 runs under load pass after its fix, 2026-12-11; with no pre-fix control, so the runs show it is stable now, not that C222 was the cause) and **P8-MU-7** (accepted:
   a pid reused between the scan and the kill; a daemon a command starts on demand is killed after
   it): see `audits/final-pass-review.md`.
 - The nested-run tag: the first version of the fix replaced the outer run's tag with the inner
