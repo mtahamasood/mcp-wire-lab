@@ -247,8 +247,11 @@ def run_command(command: str, cwd: Path, timeout: float) -> tuple[int | None, fl
                 # One signal to the whole group, on a timeout and after a normal end alike: a
                 # member that forks its successor cannot outrun it, as it can outrun the scan.
                 os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            except (ProcessLookupError, PermissionError):
+                pass  # an empty group, or its id taken by another user's group
+            # The timeout does not rest on the group kill alone: the leader dies in any case (a
+            # no-op once it has been reaped), so the wait below ends.
+            proc.kill()
             proc.wait()
             kill_tagged(tag, proc.pid)
         sink.seek(0)

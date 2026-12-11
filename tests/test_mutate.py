@@ -600,6 +600,14 @@ class KillTest(unittest.TestCase):
         self.addCleanup(lambda: os.kill(pid, 9) if pid_alive(pid) else None)
         return pid
 
+    def assert_dies(self, pid: int, message: str) -> None:
+        # The SIGKILL is pending when killpg returns; the process is gone when it is next
+        # scheduled. Poll to a deadline: a fixed pause turns red on a loaded machine.
+        deadline = time.monotonic() + 5
+        while pid_alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertFalse(pid_alive(pid), message)
+
     def child_script(self, popen_args: str) -> str:
         return (
             "import subprocess, sys, time\n"
@@ -628,8 +636,28 @@ class KillTest(unittest.TestCase):
         with mock.patch.object(mutate, "kill_tagged", lambda *_: None):
             code, _, _ = self.run_command(self.child_script(""), 2.0)
         self.assertIsNone(code)
-        time.sleep(0.2)
-        self.assertFalse(pid_alive(self.child_pid()), "a member of the group outlived the timeout")
+        self.assert_dies(self.child_pid(), "a member of the group outlived the timeout")
+
+    def test_a_timeout_ends_the_command_even_when_the_group_kill_fails(self) -> None:
+        # R3-1: the timeout does not rest on the group kill alone. If killpg finds no group or is
+        # refused (here patched), the leader is still killed and reaped: the tool does not wait
+        # for the command to end by itself (it would here, after 8 s).
+        for error in (ProcessLookupError(), PermissionError()):
+            with self.subTest(error=type(error).__name__):
+                started = time.monotonic()
+                with mock.patch.object(mutate.os, "killpg", side_effect=error):
+                    code, _, _ = self.run_command("import time\ntime.sleep(8)\n", 1.0)
+                self.assertIsNone(code)
+                self.assertLess(time.monotonic() - started, 6)
+
+    def test_a_group_kill_that_fails_does_not_stop_the_tool(self) -> None:
+        # C164: after a command that ended, the group may be empty (ProcessLookupError) or its id
+        # taken by another user's group (PermissionError); neither ends the run.
+        for error in (ProcessLookupError(), PermissionError()):
+            with self.subTest(error=type(error).__name__):
+                with mock.patch.object(mutate.os, "killpg", side_effect=error):
+                    code, _, _ = self.run_command("pass\n", 20.0)
+                self.assertEqual(code, 0)
 
     @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
     def test_the_group_of_a_command_that_ended_is_killed_with_one_signal(self) -> None:
@@ -644,8 +672,7 @@ class KillTest(unittest.TestCase):
         with mock.patch.object(mutate, "kill_tagged", lambda *_: None):
             code, _, _ = self.run_command(script, 20.0)
         self.assertEqual(code, 0)
-        time.sleep(0.2)
-        self.assertFalse(pid_alive(self.child_pid()), "a member of the group outlived the command")
+        self.assert_dies(self.child_pid(), "a member of the group outlived the command")
 
     @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
     def test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed(self) -> None:

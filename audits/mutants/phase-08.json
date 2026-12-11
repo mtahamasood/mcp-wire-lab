@@ -445,7 +445,7 @@
    "old": "        start_new_session=True,\n",
    "new": "",
    "command": "python3 -m unittest tests.test_mutate",
-   "note": "D8: the command does not get its own process group (the timeout's killpg then hits the tool's own group)"
+   "note": "D8: the command is not the leader of a group of its own, so the group kill finds no group and the timeout does not end the command"
   },
   {
    "id": "p8-mutate-kill-leader-only",
@@ -477,10 +477,28 @@
   {
    "id": "p8-mutate-group-gone-raises",
    "file": "tools/mutate.py",
-   "old": "except ProcessLookupError:",
+   "old": "except (ProcessLookupError, PermissionError):",
    "new": "except KeyError:",
    "command": "python3 -m unittest tests.test_mutate",
    "note": "C164: an empty group (a command that ended and left nothing) raises out of run_command",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-group-denied-raises",
+   "file": "tools/mutate.py",
+   "old": "except (ProcessLookupError, PermissionError):",
+   "new": "except ProcessLookupError:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: a group kill that is refused (the group id taken by another user's group) raises out of run_command",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-leader-kill-dropped",
+   "file": "tools/mutate.py",
+   "old": "            proc.kill()\n            proc.wait()\n",
+   "new": "            proc.wait()\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "R3-1: the timeout rests on the group kill alone: when it finds no group, the tool waits for the command to end by itself",
    "timeout": 60
   },
   {
