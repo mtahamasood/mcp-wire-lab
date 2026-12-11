@@ -1940,6 +1940,195 @@
    "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
    "note": "C206: the SDK 2026 tour cancels after the second progress, not the first",
    "timeout": 180
+  },
+  {
+   "id": "p8-heavy-no-sigkill-escalation",
+   "file": "tools/heavy.py",
+   "old": "        signal_group(proc.pid, signal.SIGKILL)\n        proc.wait()\n        return 124",
+   "new": "        proc.wait()\n        return 124",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C218: no SIGKILL after the grace; --timeout no longer bounds a command that ignores SIGTERM"
+  },
+  {
+   "id": "p8-heavy-no-zombie-check",
+   "file": "tools/heavy.py",
+   "old": "    if fields[0] == \"Z\":\n        return False",
+   "new": "    if False:\n        return False",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C216: a zombie's ticket counts as alive and holds the queue"
+  },
+  {
+   "id": "p8-heavy-no-start-check",
+   "file": "tools/heavy.py",
+   "old": "    return not isinstance(start, int) or len(fields) <= 19 or int(fields[19]) == start",
+   "new": "    return True",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C216: a reused pid keeps a dead ticket alive"
+  },
+  {
+   "id": "p8-heavy-stop-ignored-while-queued",
+   "file": "tools/heavy.py",
+   "old": "        if self.group is None:\n            raise Stop(signum)",
+   "new": "        if self.group is None:\n            return",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C218: SIGTERM or SIGHUP while queued is ignored"
+  },
+  {
+   "id": "p8-heavy-stop-exit-0",
+   "file": "tools/heavy.py",
+   "old": "        return 128 + e.signum",
+   "new": "        return 0",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C218: a signal while queued exits 0"
+  },
+  {
+   "id": "p8-heavy-holder-not-removed",
+   "file": "tools/heavy.py",
+   "old": "        if current is not None and current.get(\"pid\") == me:\n            holder_file(lock).unlink(missing_ok=True)",
+   "new": "        if current is not None and current.get(\"pid\") == me:\n            pass",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C219: the holder record is left after a normal end"
+  },
+  {
+   "id": "p8-heavy-any-position-tries",
+   "file": "tools/heavy.py",
+   "old": "        elif position == 1 and try_lock(fd):",
+   "new": "        elif try_lock(fd):",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C216: waiters behind the head try the lock (barging)"
+  },
+  {
+   "id": "p8-heavy-exit-negative-code",
+   "file": "tools/heavy.py",
+   "old": "    return 128 - code if code < 0 else code",
+   "new": "    return code",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C218: a command killed by a signal gives a negative exit"
+  },
+  {
+   "id": "p8-heavy-no-grace-wait",
+   "file": "tools/heavy.py",
+   "old": "            proc.wait(timeout=KILL_GRACE)",
+   "new": "            proc.wait(timeout=0.001)",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C218: no grace between SIGTERM and SIGKILL"
+  },
+  {
+   "id": "p8-heavy-killpg-to-pid",
+   "file": "tools/heavy.py",
+   "old": "        os.killpg(pgid, signum)",
+   "new": "        os.kill(pgid, signum)",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C218: signals reach the command's leader only, not its group"
+  },
+  {
+   "id": "p8-gate-preflight-inverted",
+   "file": "scripts/gate.sh",
+   "old": "if [ -z \"$after_preflight\" ]; then",
+   "new": "if [ -n \"$after_preflight\" ]; then",
+   "command": "python3 -m unittest tests.test_gate",
+   "timeout": 600,
+   "note": "C220: a plain gate skips G1-G3 and runs G4 unlocked"
+  },
+  {
+   "id": "p8-gate-trap-err-only",
+   "file": "scripts/gate.sh",
+   "old": "|| true; exit \"$status\"' EXIT",
+   "new": "|| true; exit \"$status\"' ERR",
+   "command": "python3 -m unittest tests.test_gate",
+   "timeout": 600,
+   "note": "C221: runs/ is cleaned only on failure"
+  },
+  {
+   "id": "p8-mutate-any-held-counts",
+   "file": "tools/mutate.py",
+   "old": "    return bool(held) and os.path.realpath(held) == str(lock_path(os.environ, ROOT))",
+   "new": "    return bool(held)",
+   "command": "python3 -m unittest tests.test_mutate",
+   "timeout": 600,
+   "note": "C225: MCP_LAB_HEAVY_HELD naming another lock skips the queue"
+  },
+  {
+   "id": "p8-heavy-stopped-not-last",
+   "file": "tools/heavy.py",
+   "old": "        return (stopped(pid), rank,",
+   "new": "        return (False, rank,",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C216: a stopped waiter at the head blocks the queue"
+  },
+  {
+   "id": "p8-heavy-partial-ticket-kept",
+   "file": "tools/heavy.py",
+   "old": "                path.unlink(missing_ok=True)  # its writer was killed mid-write",
+   "new": "                pass  # its writer was killed mid-write",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C216: a partial ticket of a dead writer is never removed"
+  },
+  {
+   "id": "p8-heavy-sighup-not-forwarded",
+   "file": "tools/heavy.py",
+   "old": "FORWARDED = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)",
+   "new": "FORWARDED = (signal.SIGINT, signal.SIGTERM, signal.SIGQUIT)",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C218: SIGHUP kills heavy.py and never reaches the command"
+  },
+  {
+   "id": "p8-heavy-lock-env-relative",
+   "file": "tools/heavy.py",
+   "old": "    env = {**os.environ, HELD: str(lock), \"MCP_LAB_HEAVY_LOCK\": str(lock)}",
+   "new": "    env = {**os.environ, HELD: str(lock)}",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C217: a relative MCP_LAB_HEAVY_LOCK splits a nested run onto another lock"
+  },
+  {
+   "id": "p8-heavy-held-any",
+   "file": "tools/heavy.py",
+   "old": "    return bool(held) and os.path.realpath(held) == str(lock)",
+   "new": "    return bool(held)",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C217: MCP_LAB_HEAVY_HELD naming another lock skips the queue"
+  },
+  {
+   "id": "p8-heavy-no-holder-hint",
+   "file": "tools/heavy.py",
+   "old": "        print(f\"holder: {NO_HOLDER if lock_state(lock) == 'held' else 'none recorded'}\")",
+   "new": "        print(\"holder: none recorded\")",
+   "command": "python3 -m unittest tests.test_heavy",
+   "timeout": 600,
+   "note": "C219: status does not say the lock is held with no holder recorded"
+  },
+  {
+   "id": "p8-gate-after-preflight-unchecked",
+   "file": "scripts/gate.sh",
+   "old": "if [ -n \"$after_preflight\" ] && ! python3 tools/heavy.py held; then",
+   "new": "if false; then",
+   "command": "python3 -m unittest tests.test_gate",
+   "timeout": 600,
+   "note": "C220: --after-preflight runs G4 onward without the lock"
+  },
+  {
+   "id": "p8-mutate-no-signal-exit",
+   "file": "tools/mutate.py",
+   "old": "    before = [signal.signal(s, exit_on_signal) for s in stops]",
+   "new": "    before = [signal.getsignal(s) for s in stops]",
+   "command": "python3 -m unittest tests.test_mutate",
+   "timeout": 600,
+   "note": "C226: SIGTERM or SIGHUP kills the tool without its cleanup: the command and the copy outlive it"
   }
  ]
 }

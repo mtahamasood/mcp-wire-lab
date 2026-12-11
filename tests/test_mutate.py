@@ -9,6 +9,8 @@ import io
 import json
 import os
 import shlex
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -711,6 +713,91 @@ class MutateTest(unittest.TestCase):
         self.assertIn("heavy: acquired", err)
         self.assertIn("left-by-the-holder", err)
         self.assertFalse(marker.exists(), "a command ran")
+
+    def test_a_run_whose_caller_holds_another_lock_still_queues(self) -> None:
+        # C225: MCP_LAB_HEAVY_HELD must name this lock; naming another (a test's, another
+        # clone's) does not skip the queue.
+        fd = self.hold_lock()
+        marker = Path(self._tmp.name) / "marker.txt"
+        argv = self.tool_argv([self.same_effect("M1", command=self.marker_command(marker))])
+        env = {**self.tool_env(held=False),
+               "MCP_LAB_HEAVY_HELD": str(Path(self._tmp.name) / "other.lock")}
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                env=env)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        self.wait_for_ticket(proc)
+        self.assertFalse(marker.exists(), "a command ran before the lock was free")
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        out, err = proc.communicate(timeout=60)
+        self.assertEqual(proc.returncode, 0, out + err)
+        self.assertEqual(marker.read_text().splitlines(), [os.path.realpath(self.lock)] * 2)
+
+    def stopped_run(self, how: str) -> tuple[int, int, Path]:
+        """A run (not held by its caller) whose baseline command sleeps, stopped as `how` says:
+        SIGTERM or SIGHUP to the tool, or `heavy.py run --timeout`. Exit code, the command's
+        pid, and the TMPDIR the tool used for its copy."""
+        tmpdir = Path(self._tmp.name) / "tmpdir"
+        tmpdir.mkdir()
+        pid_file = Path(self._tmp.name) / "command.pid"
+        command = self.python_command(
+            "import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid())); "
+            "time.sleep(120)",
+            str(pid_file),
+        )
+        argv = self.tool_argv([self.same_effect("M1", command=command)])
+        if how == "timeout":
+            argv = [sys.executable, str(MUTATE.parent / "heavy.py"), "run", "--timeout", "3",
+                    "--", *argv]
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                env={**self.tool_env(held=False), "TMPDIR": str(tmpdir)})
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        deadline = time.monotonic() + 30
+        while not pid_file.exists() or not pid_file.read_text():
+            self.assertIsNone(proc.poll(), "the tool ended before its command started")
+            self.assertLess(time.monotonic(), deadline, "the command never started")
+            time.sleep(0.05)
+        command_pid = int(pid_file.read_text())
+        if how != "timeout":
+            proc.send_signal(getattr(signal, how))
+        proc.communicate(timeout=60)
+        return proc.returncode, command_pid, tmpdir
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_a_stopped_run_leaves_no_command_and_no_copy(self) -> None:
+        # C226: SIGTERM or SIGHUP to a run, or heavy.py's --timeout (SIGTERM to the run's
+        # group), ends it through its cleanup: when it exits, and so before the lock is free,
+        # the running command is dead and the temporary copy is gone.
+        expected = {"SIGTERM": 128 + signal.SIGTERM, "SIGHUP": 128 + signal.SIGHUP,
+                    "timeout": 124}
+        for how, code in expected.items():
+            with self.subTest(how):
+                self.setUp()
+                returncode, command_pid, tmpdir = self.stopped_run(how)
+                self.assertEqual(returncode, code)
+                self.assertFalse(pid_alive(command_pid), "the command outlived the run")
+                self.assertEqual(sorted(p.name for p in tmpdir.iterdir()), [], "copy left")
+
+    def test_help_and_check_need_no_heavy_py(self) -> None:
+        # C224: the tool alone (no tools/heavy.py beside it) still prints its usage and makes
+        # its checks; only a run needs the lock.
+        alone = Path(self._tmp.name) / "alone" / "tools"
+        alone.mkdir(parents=True)
+        shutil.copy2(MUTATE, alone / "mutate.py")
+        done = subprocess.run([sys.executable, str(alone / "mutate.py"), "--help"],
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        argv = self.tool_argv([self.mutant("M1")], "--check")
+        argv[1] = str(alone / "mutate.py")
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=30,
+                              env=self.tool_env(held=False))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        argv.remove("--check")
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=30,
+                              env=self.tool_env(held=False))
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("heavy.py", done.stderr)
 
     def test_a_run_whose_caller_holds_the_lock_runs_at_once(self) -> None:
         # C225: MCP_LAB_HEAVY_HELD naming the lock (the gate, or heavy.py run, started this

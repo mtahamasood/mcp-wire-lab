@@ -12,10 +12,14 @@ usage() {
   echo "  which lets one heavy run at a time use the machine (one lock per clone, shared by its"
   echo "  worktrees), and runs G4 onward holding it: python3 tools/heavy.py status shows the holder"
   echo "  and the queue; MCP_LAB_HEAVY_PRIORITY=high puts a short merge-blocking run ahead of waiting"
-  echo "  batches (it never stops the run that holds the lock)."
-  echo "  On success the gate removes the runs/ entries it created; on failure it keeps them."
+  echo "  batches (it never stops the run that holds the lock). G4 onward run in a session of their"
+  echo "  own, so a signal to the terminal's process group stops only the wrapper: heavy.py status"
+  echo "  names the command's pid."
+  echo "  On success the gate removes the entries that appeared in runs/ while it ran; on failure it"
+  echo "  keeps them."
   echo "  --list prints the Python test modules G4 and G5 run, one gate per line, and runs nothing."
-  echo "  --after-preflight runs G4 onward only: the gate passes it to itself under the lock."
+  echo "  --after-preflight (internal) runs G4 onward only: the gate passes it to itself under the"
+  echo "  lock, and it refuses to run unless MCP_LAB_HEAVY_HELD names the lock."
 }
 
 # runs_list: the entries of ./runs, one per line, sorted (nothing if there is no runs/).
@@ -71,6 +75,12 @@ case "${1:-}" in
 esac
 
 gate() { local id="$1"; shift; echo "== $id: $*"; "$@"; }
+
+if [ -n "$after_preflight" ] && ! python3 tools/heavy.py held; then
+  echo "gate: --after-preflight is internal: the gate passes it to itself once it holds the heavy" \
+    "lock (MCP_LAB_HEAVY_HELD). Run scripts/gate.sh." >&2
+  exit 2
+fi
 
 if [ -z "$after_preflight" ]; then
   gate G1 python3 tools/check_provenance.py

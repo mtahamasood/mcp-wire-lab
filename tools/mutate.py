@@ -24,7 +24,10 @@ shares): unless MCP_LAB_HEAVY_HELD names that lock (the caller holds it), the to
 again under `tools/heavy.py run --label "mutate <spec.json>"`, which waits its turn; the second
 run makes the setup checks again holding the lock, so leftovers that appeared in `runs/` while it
 waited stop it. Its commands inherit MCP_LAB_HEAVY_HELD, so a heavy run they start does not
-queue behind this one.
+queue behind this one. The second run is started with this interpreter and no interpreter flags.
+SIGTERM, SIGHUP (and SIGINT) end a run through its cleanup: the running command and everything
+it started are killed and the copy is removed before the tool exits (128+N), so the lock is not
+free while they run.
 
 The tree (git-tracked and untracked-but-not-ignored files; every file if DIR is not a git
 repo) is copied once into a temp dir, and the real tree is never touched. Each distinct command
@@ -67,9 +70,6 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # run as a script: find `tools`
-from tools.heavy import HELD, lock_path  # noqa: E402
 
 DEFAULT_TIMEOUT = 300.0
 ROOT = Path(__file__).resolve().parent.parent
@@ -204,6 +204,11 @@ def check_setup(
 
 def lock_is_held() -> bool:
     """True if MCP_LAB_HEAVY_HELD names this clone's heavy lock (the caller holds it)."""
+    if not (ROOT / "tools" / "heavy.py").is_file():
+        raise SetupError(f"a run needs {ROOT / 'tools' / 'heavy.py'} (the heavy-run lock)")
+    sys.path.insert(0, str(ROOT))  # run as a script: find `tools`
+    from tools.heavy import HELD, lock_path
+
     held = os.environ.get(HELD, "")
     return bool(held) and os.path.realpath(held) == str(lock_path(os.environ, ROOT))
 
@@ -391,7 +396,22 @@ def table(rows: list[tuple[str, str, str, float, str]]) -> str:
     return "\n".join(lines)
 
 
+def exit_on_signal(signum: int, _frame: object) -> None:
+    """SIGTERM or SIGHUP: leave through the cleanup (finally blocks), as Ctrl-C does."""
+    sys.exit(128 + signum)
+
+
 def main(argv: list[str]) -> int:
+    stops = (signal.SIGTERM, signal.SIGHUP)
+    before = [signal.signal(s, exit_on_signal) for s in stops]
+    try:
+        return run(argv)
+    finally:
+        for s, handler in zip(stops, before, strict=True):
+            signal.signal(s, handler)
+
+
+def run(argv: list[str]) -> int:
     args = argv[1:]
     if args[:1] in (["-h"], ["--help"]):
         print(USAGE.strip())

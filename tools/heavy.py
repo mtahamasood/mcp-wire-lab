@@ -4,14 +4,19 @@ Usage:
   python3 tools/heavy.py run [--priority high|normal|low] [--label TEXT] [--timeout SECONDS]
                              -- CMD ...
   python3 tools/heavy.py status
+  python3 tools/heavy.py held
 
 run: queues a ticket, waits until it is first among the live tickets (by priority, then by the
 time it queued), takes the lock, and runs CMD. CMD inherits the locked file descriptor, as with
 flock(1), so the lock lasts until CMD and everything it started that still holds the descriptor
 have exited, even if heavy.py is killed; the kernel releases it on their death. A running holder
-is never pre-empted: priority only orders the waiters. CMD runs in its own session with
-MCP_LAB_HEAVY_HELD set to the lock path; a heavy.py that sees that variable naming its own lock
-runs CMD at once, without queuing. SIGINT and SIGTERM are passed on to CMD's process group.
+is never pre-empted: priority only orders the waiters, and a waiter that is stopped (Ctrl-Z) is
+served after the running ones. CMD runs in its own session with MCP_LAB_HEAVY_HELD set to the
+lock path (and MCP_LAB_HEAVY_LOCK to it, made absolute); a heavy.py that sees MCP_LAB_HEAVY_HELD
+naming its own lock runs CMD at once, without queuing. SIGINT, SIGTERM, SIGHUP and SIGQUIT are
+passed on to CMD's process group; before CMD starts they end heavy.py (128+N). As CMD has a
+session of its own, a signal to the caller's process group (or SIGKILL to heavy.py) does not
+reach it: `status` names the command's pid.
 --priority defaults to MCP_LAB_HEAVY_PRIORITY, else normal (use high for a short run that blocks
 a merge). --label names the run in status lines (default: the command). --timeout counts from
 CMD's start: SIGTERM to its process group, then SIGKILL after 5 seconds, and exit 124.
@@ -19,12 +24,15 @@ CMD's start: SIGTERM to its process group, then SIGKILL after 5 seconds, and exi
 status: the holder, the queue in order, and (Linux) every running tools/mutate.py or
 scripts/gate.sh whose environment lacks MCP_LAB_HEAVY_HELD, flagged UNLOCKED.
 
+held: exits 0 if MCP_LAB_HEAVY_HELD names this clone's lock (the caller holds it), else 1.
+
 Lock file: MCP_LAB_HEAVY_LOCK if set; else mcp-lab-heavy.lock in the git common directory (one
 lock for every worktree of a clone); else .heavy.lock in the repo root. Beside it: `<lock>.queue/`
 (one JSON ticket per waiter) and `<lock>.holder` (JSON: the current holder).
 
 Exit codes: run exits with CMD's status (128+N if CMD died of signal N; 124 on timeout); status
-exits 0; 2 usage or setup problem (bad option, no command, lock file cannot be opened).
+exits 0; held exits 0 or 1; 2 usage or setup problem (bad option, no command, lock file cannot
+be opened).
 """
 
 from __future__ import annotations
@@ -48,6 +56,8 @@ PRIORITIES = {"high": 0, "normal": 1, "low": 2}
 POLL = 0.2
 KILL_GRACE = 5.0
 HELD = "MCP_LAB_HEAVY_HELD"
+FORWARDED = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
+NO_HOLDER = "none recorded; a process the last command left running may hold the lock"
 WATCHED = ("tools/mutate.py", "scripts/gate.sh")
 INTERPRETERS = ("python", "bash", "sh")
 ROOT = Path(__file__).resolve().parent.parent
@@ -114,6 +124,21 @@ def alive(pid: object, start: object = None) -> bool:
     return not isinstance(start, int) or len(fields) <= 19 or int(fields[19]) == start
 
 
+def stopped(pid: object) -> bool:
+    """True if pid is stopped (state T or t in /proc/<pid>/stat), as a Ctrl-Z leaves it."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return False
+    return stat.rsplit(")", 1)[1].split()[0] in ("T", "t")
+
+
+def holds(lock: Path, env: Mapping[str, str]) -> bool:
+    """True if env's MCP_LAB_HEAVY_HELD names `lock`: the caller already holds it."""
+    held = env.get(HELD, "")
+    return bool(held) and os.path.realpath(held) == str(lock)
+
+
 def write_json(path: Path, data: dict[str, Any]) -> None:
     """Write atomically: readers see the old file or the new one, never a part."""
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
@@ -137,6 +162,11 @@ def live_tickets(queue: Path) -> list[tuple[Path, dict[str, Any]]]:
     except OSError:
         return []
     for path in names:
+        if path.name.startswith(".") and path.suffix == ".tmp":
+            writer = path.name.rsplit(".", 2)[-2]  # .<ticket>.<pid>.tmp, by write_json
+            if writer.isdigit() and not alive(int(writer)):
+                path.unlink(missing_ok=True)  # its writer was killed mid-write
+            continue
         if path.name.startswith(".") or path.suffix != ".json":
             continue
         ticket = read_json(path)
@@ -147,12 +177,13 @@ def live_tickets(queue: Path) -> list[tuple[Path, dict[str, Any]]]:
             continue
         found.append((path, ticket))
 
-    def order(item: tuple[Path, dict[str, Any]]) -> tuple[int, int, int]:
+    def order(item: tuple[Path, dict[str, Any]]) -> tuple[bool, int, int, int]:
         t = item[1]
         rank = PRIORITIES.get(str(t.get("priority")), PRIORITIES["normal"])
         queued = t.get("queued_ns")
         pid = t.get("pid")
-        return (rank, queued if isinstance(queued, int) else 0, pid if isinstance(pid, int) else 0)
+        return (stopped(pid), rank, queued if isinstance(queued, int) else 0,
+                pid if isinstance(pid, int) else 0)
 
     return sorted(found, key=order)
 
@@ -163,15 +194,14 @@ def clock(epoch: object) -> str:
 
 def holder_line(lock: Path) -> str:
     holder = read_json(holder_file(lock))
-    if holder is None:
-        return "none recorded"
-    child, pid = holder.get("child"), holder.get("pid")
-    if alive(child, holder.get("child_start")):
+    child, pid = (None, None) if holder is None else (holder.get("child"), holder.get("pid"))
+    if holder is not None and alive(child, holder.get("child_start")):
         shown = child
-    elif alive(pid, holder.get("start")):
+    elif holder is not None and alive(pid, holder.get("start")):
         shown = pid
     else:
-        return "none recorded"
+        return NO_HOLDER if lock_state(lock) == "held" else "none recorded"
+    assert holder is not None
     return f"{holder.get('label')} pid {shown} since {clock(holder.get('since'))}"
 
 
@@ -194,12 +224,12 @@ class Stop(Exception):
 
 
 class Signals:
-    """Before CMD starts, SIGINT and SIGTERM stop heavy.py; after, they go to CMD's group."""
+    """Before CMD starts, the FORWARDED signals stop heavy.py; after, they go to CMD's group."""
 
     def __init__(self) -> None:
         self.group: int | None = None
-        signal.signal(signal.SIGINT, self.handle)
-        signal.signal(signal.SIGTERM, self.handle)
+        for signum in FORWARDED:
+            signal.signal(signum, self.handle)
 
     def handle(self, signum: int, _frame: FrameType | None) -> None:
         if self.group is None:
@@ -307,11 +337,11 @@ def cmd_run(args: list[str]) -> int:
     if priority not in PRIORITIES:
         return usage_error(f"bad priority: {priority} (high, normal or low)")
     lock = lock_path(os.environ, ROOT)
-    env = {**os.environ, HELD: str(lock)}
-    held = os.environ.get(HELD, "")
+    # Absolute, so a nested run in another folder finds the same lock.
+    env = {**os.environ, HELD: str(lock), "MCP_LAB_HEAVY_LOCK": str(lock)}
     signals = Signals()
     try:
-        if held and os.path.realpath(held) == str(lock):
+        if holds(lock, os.environ):
             return run_command(cmd, env, timeout, None, signals)
         return locked_run(lock, cmd, env, label or shlex.join(cmd), priority, timeout, signals)
     except Stop as e:
@@ -432,7 +462,7 @@ def cmd_status() -> int:
     print(f"lock: {lock_state(lock)}")
     holder = read_json(holder_file(lock))
     if holder is None:
-        print("holder: none recorded")
+        print(f"holder: {NO_HOLDER if lock_state(lock) == 'held' else 'none recorded'}")
     else:
         pid_state = "alive" if alive(holder.get("pid"), holder.get("start")) else "dead"
         line = f"holder: {holder.get('label')}, pid {holder.get('pid')} {pid_state}"
@@ -448,7 +478,8 @@ def cmd_status() -> int:
     tickets = live_tickets(queue_dir(lock))
     print(f"queue: {len(tickets)} waiting")
     for n, (_, t) in enumerate(tickets, 1):
-        print(f"  {n}. [{t.get('priority')}] {t.get('label')}, pid {t.get('pid')}, "
+        state = " (stopped)" if stopped(t.get("pid")) else ""
+        print(f"  {n}. [{t.get('priority')}] {t.get('label')}, pid {t.get('pid')}{state}, "
               f"since {clock(t.get('queued'))}: {shlex.join(str(c) for c in t.get('cmd', []))}")
     unlocked = unlocked_processes()
     if unlocked:
@@ -469,6 +500,8 @@ def main(argv: list[str]) -> int:
         return cmd_run(args[1:])
     if args[0] == "status" and len(args) == 1:
         return cmd_status()
+    if args[0] == "held" and len(args) == 1:
+        return 0 if holds(lock_path(os.environ, ROOT), os.environ) else 1
     return usage_error(f"unexpected argument: {' '.join(args)}")
 
 
