@@ -22,7 +22,7 @@ The section for phase 7 is filled by a later run, between its markers; its row i
 | 5 | `audits/mutants/phase-05.json` | 31 | 31 | 0 | 0 | 2026-11-14 |
 | 6 | `audits/mutants/phase-06.json` | 68 | 65 | 3 | 0 | 2026-11-14 |
 | 7 | `audits/mutants/phase-07.json` | (not yet run) | | | | |
-| 8 | `audits/mutants/phase-08.json` | 203 | 177 | 26 | 0 | 2026-12-03; 84 re-run and 27 more re-run 2026-12-11 |
+| 8 | `audits/mutants/phase-08.json` | 205 | 179 | 26 | 0 | 2026-12-03; re-runs of the changed ids 2026-12-11 |
 
 The first run of phase 5 gave 27 killed and 4 survivors; of phase 6, 53 killed and 15 survivors.
 The survivors were disposed as the sections below list, and each file was run again, in full, with
@@ -206,26 +206,28 @@ form of the sections above.
 Run on 2026-12-03 from branch `phase-08-mutants-08` (tip before this report: the commit that holds
 the mutants file); 193 mutants then (161 killed, 32 equivalent, 0 survivors). The review of that run
 (`audits/final-pass-review.md`, P8-MU-2 to P8-MU-7) found five mutants of the new kill code signed
-equivalent wrongly and other gaps, and changed `tools/mutate.py`; the spec now has 203 mutants (the
-`p8-mutate-timeout-kill-late` line no longer exists; eleven were added). The 84 mutants that the
+equivalent wrongly and other gaps, and changed `tools/mutate.py`; the spec now has 205 mutants (the
+`p8-mutate-timeout-kill-late` line no longer exists; thirteen were added). The 84 mutants that the
 change can reach (the 83 `p8-mutate-*` and `p8-httpwire-version-reset`) were run again on 2026-12-11
 under the shared lock (`--only`), and a second review round (R2-1: the group must be killed by one
-signal, on a timeout and after a normal end) changed `run_command` once more: the 27 mutants of the
-C164 and C173 kill code, with three new ones, were run again after that. Their rows replace the
+signal, on a timeout and after a normal end) changed `run_command` once more: 27 mutants (the 23 of the C164 and C173
+kill code, `p8-mutate-no-new-session` and the three new `p8-mutate-group-*` ones) were run again after
+that. A third round (R3-1) made the timeout independent of the group kill (`proc.kill()` of the
+leader) and ignored a refused group kill; those 27 and two new mutants (29 in all) were run again. Main then changed `client/http_wire.py` (the reader threads are started under the wire's lock, 9e93b0a and 7722722); this branch merged it, `p8-httpwire-join-no-stream` was re-anchored to the locked `join`, and the 33 mutants of `client/http_wire.py` and `client/wire.py` were run again: the verdicts are the same (30 killed, 3 equivalent). Their rows replace the
 earlier ones; the other rows are the verdicts of 2026-12-03. `a6c6156` was committed as a work in
 progress; the red, green and mutation runs recorded here were made on that code (unchanged up to
-`8212c25`), and the round 2 fix is `ba7dbe5`.
+`8212c25`), the round 2 fix is `ba7dbe5` and the round 3 fix `28750f1`.
 
 The first run was `python3 tools/mutate.py --root . audits/mutants/phase-08.json` with
 `vendor/` and `clients/sdk/node_modules` linked, Node 24.22.0, 193 mutants. The merged result of
-all the runs, one row per mutant: **203 mutants, 177 killed, 26
+all the runs, one row per mutant: **205 mutants, 179 killed, 26
 equivalent, 0 survivors, 0 errors.** The 26 equivalent ones are signed in the file with the
 reason (the `equivalent` field, repeated in the table); each still ran, and none was killed by a test
 (one that is, would say so in its row). A mutant is run with the command of the code it changes:
 
 | Code | Mutants | Command |
 | --- | --- | --- |
-| `tools/mutate.py` | 86 | `python3 -m unittest tests.test_mutate` |
+| `tools/mutate.py` | 88 | `python3 -m unittest tests.test_mutate` |
 | `client/http_wire.py`, `client/wire.py` | 33 | `python3 -m unittest tests.test_client_http` (22 with only its `Era2026Test`, `HttpWireTest` and `HttpStreamTest`) |
 | `client/handlers.py`, `client/modern.py`, `client/server_tour.py` | 26 | `python3 -m unittest tests.test_client_handlers`, `tests.test_client_modern`, `tests.test_client_server_tour` (two mutants run the first and the last together) |
 | `clients/sdk/src/order.ts` | 17 | `node --test clients/sdk/test/order.test.ts` |
@@ -301,11 +303,13 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-mutate-shlex` | D8 | `tools/mutate.py` | the command is split at every space, quotes and all | killed | `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new), `tests/test_mutate.py::MutateTest::test_a_folder_inside_a_repository_is_copied_whole_not_by_the_repositorys_list` (new) (+9 more) |
 | `p8-mutate-stdin` | D8 | `tools/mutate.py` | the command inherits the tool's stdin | killed | `tests/test_mutate.py::MutateTest::test_command_gets_no_stdin_and_odd_output_does_not_stop_the_tool` (new) |
 | `p8-mutate-decode-strict` | D8 | `tools/mutate.py` | output that is not UTF-8 stops the tool | killed | `tests/test_mutate.py::MutateTest::test_command_gets_no_stdin_and_odd_output_does_not_stop_the_tool` (new) |
-| `p8-mutate-no-new-session` | D8 | `tools/mutate.py` | the command does not get its own process group (the timeout's killpg then hits the tool's own group) | killed | the suite hangs (nothing is left to end the command) and the mutant's timeout ends it |
+| `p8-mutate-no-new-session` | D8 | `tools/mutate.py` | the command is not the leader of a group of its own, so the group kill finds no group and the timeout does not end the command | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_group_member_that_cleared_its_environment_dies_with_a_timeout` (new) (+2 more) |
 | `p8-mutate-kill-leader-only` | C164 | `tools/mutate.py` | the group is not killed by a signal, only the command is; a member that cleared its environment of the tag (env -i) is left to the scan of /proc, which a member that keeps forking its successor can outrun | killed | `tests/test_mutate.py::KillTest::test_a_timeout_kills_the_group_with_one_signal` (new), `tests/test_mutate.py::KillTest::test_the_group_of_a_command_that_ended_is_killed_with_one_signal` (new) |
-| `p8-mutate-group-kill-dropped` | C164 | `tools/mutate.py` | the group is never sent a signal; only the scan of /proc kills what the command started | killed | the suite hangs (nothing is left to end the command) and the mutant's timeout ends it |
+| `p8-mutate-group-kill-dropped` | C164 | `tools/mutate.py` | the group is never sent a signal; only the scan of /proc kills what the command started | killed | `tests/test_mutate.py::KillTest::test_a_timeout_kills_the_group_with_one_signal` (new), `tests/test_mutate.py::KillTest::test_the_group_of_a_command_that_ended_is_killed_with_one_signal` (new) |
 | `p8-mutate-group-kill-timeout-only` | C164 | `tools/mutate.py` | the group is killed by signal only on a timeout, not after a command that ended by itself | killed | `tests/test_mutate.py::KillTest::test_the_group_of_a_command_that_ended_is_killed_with_one_signal` (new) |
-| `p8-mutate-group-gone-raises` | C164 | `tools/mutate.py` | an empty group (a command that ended and left nothing) raises out of run_command | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_killed_by_a_signal_is_a_kill` (new) (+25 more) |
+| `p8-mutate-group-gone-raises` | C164 | `tools/mutate.py` | an empty group (a command that ended and left nothing) raises out of run_command | killed | `tests/test_mutate.py::KillTest::test_a_group_kill_that_fails_does_not_stop_the_tool` (new), `tests/test_mutate.py::KillTest::test_a_timeout_ends_the_command_even_when_the_group_kill_fails` (new) (+27 more) |
+| `p8-mutate-group-denied-raises` | C164 | `tools/mutate.py` | a group kill that is refused (the group id taken by another user's group) raises out of run_command | killed | `tests/test_mutate.py::KillTest::test_a_group_kill_that_fails_does_not_stop_the_tool` (new), `tests/test_mutate.py::KillTest::test_a_timeout_ends_the_command_even_when_the_group_kill_fails` (new) |
+| `p8-mutate-leader-kill-dropped` | D8 | `tools/mutate.py` | R3-1: the timeout rests on the group kill alone: when it finds no group, the tool waits for the command to end by itself | killed | `tests/test_mutate.py::KillTest::test_a_timeout_ends_the_command_even_when_the_group_kill_fails` (new) |
 | `p8-mutate-timeout-default` | D8 | `tools/mutate.py` | a mutant's own timeout is ignored | killed | `tests/test_mutate.py::KillTest::test_a_timeout_in_a_spec_must_be_a_positive_number` (new), `tests/test_mutate.py::MutateTest::test_timeout_is_reported_separately` |
 | `p8-mutate-timeout-flag` | D8 | `tools/mutate.py` | --timeout is ignored | killed | `tests/test_mutate.py::MutateTest::test_a_timeout_kills_a_child_in_a_session_of_its_own` (new), `tests/test_mutate.py::MutateTest::test_timeout_flag_applies_when_a_mutant_has_none_and_kills_what_the_command_started` (new) |
 | `p8-mutate-timeout-bool` | D8 | `tools/mutate.py` | a timeout of true is accepted (and means 1 second) | killed | `tests/test_mutate.py::KillTest::test_a_timeout_in_a_spec_must_be_a_positive_number` (new) |
@@ -351,7 +355,7 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-modern-listen-answered-no-raise` | C23 | `client/modern.py` | a listen answered with a result and no acknowledgment waits out the timeout, not an error | killed | `tests/test_client_modern.py::ListenTest::test_listen_answered_with_a_result_and_no_acknowledgment_is_an_error_at_once` (new) |
 | `p8-modern-listen-always-poll` | C23 | `client/modern.py` | an answered listen request still waits one poll interval before its error is raised | equivalent | equivalent: when the request was answered the wait only lasts at most LISTEN_POLL (50 ms) longer before the same TimeoutError is turned into the same RpcError; no result or message differs |
 | `p8-modern-listen-left-strict` | C23 | `client/modern.py` | the deadline is passed only when strictly over | equivalent | equivalent: left is a float from time.monotonic(); at exactly 0 the loop turns once more with a wait of 0 and then raises the same error; no outcome differs |
-| `p8-httpwire-delete-unbounded` | C60 | `client/http_wire.py` | the DELETE's answer is waited for with no bound | killed | `tests/test_client_http.py::HttpStreamTest::test_get_stream_delivers_requests_and_notifications`, `tests/test_client_http.py::HttpStreamTest::test_unanswered_delete_is_bounded` |
+| `p8-httpwire-delete-unbounded` | C60 | `client/http_wire.py` | the DELETE's answer is waited for with no bound | killed | `tests/test_client_http.py::HttpStreamTest::test_unanswered_delete_is_bounded` |
 | `p8-httpwire-delete-grace-dropped` | C60 | `client/http_wire.py` | close gives the DELETE the default connect timeout, not the session's grace | killed | `tests/test_client_http.py::HttpStreamTest::test_unanswered_delete_is_bounded` |
 | `p8-httpwire-delete-no-report` | C60 | `client/http_wire.py` | an unanswered DELETE is not reported | killed | `tests/test_client_http.py::HttpStreamTest::test_unanswered_delete_is_bounded` |
 | `p8-httpwire-pending-oserror-only` | C61 | `client/wire.py` | a refused request (ValueError) stays in the pending table | killed | `tests/test_client_http.py::Era2026Test::test_a_control_character_in_a_name_is_refused` (new), `tests/test_client_http.py::Era2026Test::test_name_with_edge_whitespace_is_refused` (+1 more) |
@@ -368,8 +372,8 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-httpwire-status-null-id` | C63 | `client/http_wire.py` | a reply with a null id may be the request's | equivalent | equivalent: key_of(None) never equals the key of the posted request's id (a request id is a string or a number), so the next condition refuses a null id anyway |
 | `p8-httpwire-status-not-request-kind` | C63 | `client/http_wire.py` | a refused notification with a JSON-RPC body reads the posted message's id | killed | `tests/test_client_http.py::HttpWireTest::test_error_status_to_a_notification_is_reported_whatever_the_body_says` (new) |
 | `p8-httpwire-status-never-reply` | C63 | `client/http_wire.py` | a reply body under an error status is never taken as the reply | killed | `tests/test_client_http.py::HttpWireTest::test_404_ends_the_session`, `tests/test_client_http.py::HttpWireTest::test_error_status_fails_the_request_at_once` |
-| `p8-httpwire-version-not-kept` | C64 | `client/http_wire.py` | the negotiated version is not remembered | killed | `tests/test_client_http.py::HttpWireTest::test_protocol_version_header_is_the_negotiated_one`, `tests/test_client_http.py::HttpWireTest::test_session_and_version_headers_after_initialize_only` |
-| `p8-httpwire-version-not-sent` | C64 | `client/http_wire.py` | no request after initialize carries the version header | killed | `tests/test_client_http.py::HttpWireTest::test_protocol_version_header_is_the_negotiated_one`, `tests/test_client_http.py::HttpWireTest::test_session_and_version_headers_after_initialize_only` |
+| `p8-httpwire-version-not-kept` | C64 | `client/http_wire.py` | the negotiated version is not remembered | killed | `tests/test_client_http.py::HttpWireTest::test_a_later_reply_under_the_initialize_id_does_not_change_the_version` (new), `tests/test_client_http.py::HttpWireTest::test_protocol_version_header_is_the_negotiated_one` (+1 more) |
+| `p8-httpwire-version-not-sent` | C64 | `client/http_wire.py` | no request after initialize carries the version header | killed | `tests/test_client_http.py::HttpWireTest::test_a_later_reply_under_the_initialize_id_does_not_change_the_version` (new), `tests/test_client_http.py::HttpWireTest::test_protocol_version_header_is_the_negotiated_one` (+1 more) |
 | `p8-httpwire-version-reset` | C64 | `client/http_wire.py` | a later reply to the init id sets the version again (manual mode can reuse the id) | killed | `tests/test_client_http.py::HttpWireTest::test_a_later_reply_under_the_initialize_id_does_not_change_the_version` (new) |
 | `p8-httpwire-get-accept-json` | C65 | `client/http_wire.py` | the GET stream asks for JSON | killed | `tests/test_client_http.py::HttpStreamTest::test_stream_opens_before_initialized` |
 | `p8-httpwire-get-accept-none` | C65 | `client/http_wire.py` | the GET stream sends no Accept header | killed | `tests/test_client_http.py::HttpStreamTest::test_stream_opens_before_initialized` |
@@ -428,10 +432,10 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-httpwire-post-wait-unbounded` | C203 | `client/http_wire.py` | the wait for a notification's answer has no bound | killed | `tests/test_client_http.py::HttpStreamTest::test_next_post_waits_no_longer_than_the_connect_timeout_for_an_answer` (new) |
 | `p8-httpwire-close-no-join` | C205 | `client/http_wire.py` | close does not wait for the threads reading responses | killed | `tests/test_client_http.py::HttpStreamTest::test_close_waits_for_the_receivers` |
 | `p8-httpwire-join-no-receivers` | C205 | `client/http_wire.py` | join waits for the GET stream only | killed | `tests/test_client_http.py::HttpStreamTest::test_join_gives_the_readers_the_timeout_in_all` (new), `tests/test_client_http.py::HttpStreamTest::test_close_waits_for_the_receivers` |
-| `p8-httpwire-join-no-stream` | C205 | `client/http_wire.py` | join waits for the POST readers only | killed | `tests/test_client_http.py::HttpStreamTest::test_join_gives_the_readers_the_timeout_in_all` (new), `tests/test_client_http.py::HttpStreamTest::test_get_stream_delivers_requests_and_notifications` |
+| `p8-httpwire-join-no-stream` | C205 | `client/http_wire.py` | join waits for the POST readers only | killed | `tests/test_client_http.py::HttpStreamTest::test_join_gives_the_readers_the_timeout_in_all` (new) |
 | `p8-httpwire-join-timeout-each` | C205 | `client/http_wire.py` | each thread gets the whole timeout, not what is left of it | killed | `tests/test_client_http.py::HttpStreamTest::test_join_gives_the_readers_the_timeout_in_all` (new) |
 | `p8-httpwire-join-no-timeout` | C205 | `client/http_wire.py` | join waits for ever | killed | `tests/test_client_http.py::HttpStreamTest::test_join_gives_the_readers_the_timeout_in_all` (new) |
-| `p8-httpwire-receivers-not-added` | C205 | `client/http_wire.py` | a reader thread is not remembered | killed | `tests/test_client_http.py::HttpStreamTest::test_close_waits_for_the_receivers` |
+| `p8-httpwire-receivers-not-added` | C205 | `client/http_wire.py` | a reader thread is not remembered | killed | `tests/test_client_http.py::HttpWireTest::test_a_later_reply_under_the_initialize_id_does_not_change_the_version` (new), `tests/test_client_http.py::HttpStreamTest::test_close_waits_for_the_receivers` |
 | `p8-httpwire-receivers-not-discarded` | C205 | `client/http_wire.py` | a finished reader thread is still remembered | equivalent | equivalent: a thread that has ended joins at once, so keeping it in the set only holds a reference until the wire is dropped; no outcome differs |
 | `p8-mutate-tag-not-in-env` | C173 | `tools/mutate.py` | the command is not given the tag, so nothing is found by it | killed | `tests/test_mutate.py::MutateTest::test_a_child_left_behind_by_a_command_that_ended_is_killed` (new), `tests/test_mutate.py::MutateTest::test_a_command_that_ended_is_not_waited_for_while_a_child_holds_its_output` (new) (+3 more) |
 | `p8-mutate-timeout-reap-dropped` | C164 | `tools/mutate.py` | a command killed on a timeout is not waited for (left a zombie) | killed | `tests/test_mutate.py::KillTest::test_a_timeout_reaps_the_command` (new) |
@@ -440,8 +444,8 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 | `p8-mutate-tag-any-run` | C173 | `tools/mutate.py` | every process under any run's tag is killed, not this command's only | killed | (see note) |
 | `p8-mutate-tag-name` | C173 | `tools/mutate.py` | the tag is in another variable than the documented one | killed | `tests/test_mutate.py::MutateTest::test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (new), `tests/test_mutate.py::MutateTest::test_the_command_runs_under_a_tag_of_its_own` (new) |
 | `p8-mutate-tag-fixed` | C173 | `tools/mutate.py` | every command has the same tag | killed | `tests/test_mutate.py::MutateTest::test_a_run_inside_another_run_adds_its_tag_to_the_outer_ones` (new), `tests/test_mutate.py::MutateTest::test_the_command_runs_under_a_tag_of_its_own` (new) |
-| `p8-mutate-proc-unreadable-raises` | C173 | `tools/mutate.py` | a process whose environment cannot be read (another user's, or gone) stops the tool | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_group_member_that_cleared_its_environment_dies_with_a_timeout` (new) (+29 more) |
-| `p8-mutate-proc-non-pid-name` | C173 | `tools/mutate.py` | the entries of /proc that are not pids (self, meminfo) are not skipped | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_group_member_that_cleared_its_environment_dies_with_a_timeout` (new) (+29 more) |
+| `p8-mutate-proc-unreadable-raises` | C173 | `tools/mutate.py` | a process whose environment cannot be read (another user's, or gone) stops the tool | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_group_kill_that_fails_does_not_stop_the_tool` (new) (+31 more) |
+| `p8-mutate-proc-non-pid-name` | C173 | `tools/mutate.py` | the entries of /proc that are not pids (self, meminfo) are not skipped | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_a_group_kill_that_fails_does_not_stop_the_tool` (new) (+31 more) |
 | `p8-mutate-kill-nothing` | C173 | `tools/mutate.py` | the kill loop returns before it kills | killed | `tests/test_mutate.py::KillTest::test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed` (new), `tests/test_mutate.py::KillTest::test_the_kill_goes_on_until_a_scan_finds_none` (new) (+3 more) |
 | `p8-mutate-proc-own-pid` | C173 | `tools/mutate.py` | the tool's own pid is not skipped | equivalent | equivalent: the tool's own environment does not hold the tag (only the command is given it), and the tool is not in the command's session (the command leads a new one), so its own pid is never in the list |
 | `p8-mutate-kill-one-round` | C173 | `tools/mutate.py` | one round of kills, not until none is left | killed | `tests/test_mutate.py::KillTest::test_the_kill_goes_on_until_a_scan_finds_none` (new) |
@@ -455,7 +459,7 @@ Findings). Logs: the full run and the re-run, `full.md` and `recheck.md`, in the
 ### Survivors of the runs before this one, and what became of them
 
 The mutants were widened in several partial runs (the file grew from the reviewers' candidates to
-203); each survivor of those got a test or a signed reason before the final run, which has none.
+205); each survivor of those got a test or a signed reason before the final run, which has none.
 
 | Mutants | Why they survived | Disposition |
 | --- | --- | --- |
@@ -492,11 +496,17 @@ The mutants were widened in several partial runs (the file grew from the reviewe
   equivalent again after the session kill, and round 2 (R2-1) showed that wrong too: the group kill
   is one signal that a member forking its successor cannot outrun, while the scan can be outrun, and
   a command that ended had no group kill at all. `run_command` now kills the group in `finally`
-  (timeout and normal end), reaps the command, then scans; new tests that patch the scan out
+  (timeout and normal end), then reaps the command, then scans; new tests that patch the scan out
   (`test_a_timeout_kills_the_group_with_one_signal`,
-  `test_the_group_of_a_command_that_ended_is_killed_with_one_signal`) kill the mutant and the three
-  new `p8-mutate-group-*` mutants. The relay itself was not run (the permission system refused the
-  probe). Two more were signed with care and stay equivalent: `-kill-no-pause` and `-proc-own-pid`.
+  `test_the_group_of_a_command_that_ended_is_killed_with_one_signal`) kill the mutant and
+  `p8-mutate-group-kill-timeout-only`; `p8-mutate-group-gone-raises` errors out most of the suite.
+  Round 3 (R3-1): the first version of that fix left `p8-mutate-group-kill-dropped` and
+  `p8-mutate-no-new-session` killed only by the harness timeout (the suite hung, as the timeout rested
+  on the group kill alone). `run_command` now also kills the leader itself (`proc.kill()`, after the
+  group kill, a no-op once it is reaped) and ignores a refused group kill (`PermissionError`); new
+  tests (`test_a_timeout_ends_the_command_even_when_the_group_kill_fails`,
+  `test_a_group_kill_that_fails_does_not_stop_the_tool`) pin both, and the two mutants are killed by
+  named tests. The relay itself was not run (the permission system refused the probe). Two more were signed with care and stay equivalent: `-kill-no-pause` and `-proc-own-pid`.
 - **P8-MU-3 and P8-MU-4** (review F2, F3, fixed): a command that cleared its environment of the tag
   (`env -i`) but stayed in the command's session is now killed through its session; a command that
   ended no longer waits for a timeout while a child holds its output. The limit (a descendant that
