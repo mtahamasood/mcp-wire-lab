@@ -1002,6 +1002,12 @@ class CancelWindowTest(unittest.TestCase):
                         and r["json"].get("method") == "notifications/progress"
                         and r["json"]["params"].get("progress") == 2]
                 self.assertTrue(last, "the tour closed before the call's last progress")
+                # ... and went on only after it: the next frame the client sent is later.
+                follow = next((r for r in recs[cancel_at + 1:]
+                               if r.get("dir") == "c2s" and "json" in r), None)
+                if follow is not None:
+                    self.assertGreater(follow["seq"], last[0]["seq"],
+                                       "the tour went on before the call's last progress")
                 # What C206 states: the cancelled call takes 4 s in 2 steps, so the cancel has 2 s.
                 asked = [r["json"] for r in recs if r.get("dir") == "c2s"
                          and r["json"].get("id") == cancels[0] and "method" in r["json"]]
