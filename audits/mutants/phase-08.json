@@ -97,8 +97,8 @@
   {
    "id": "p8-mutate-root-runs-unchecked",
    "file": "tools/mutate.py",
-   "old": "found = leftovers(root / \"runs\")\n        if found:",
-   "new": "found = leftovers(root / \"runs\")\n        if False:",
+   "old": "found = leftovers(root / \"runs\")\n    if found:",
+   "new": "found = leftovers(root / \"runs\")\n    if False:",
    "command": "python3 -m unittest tests.test_mutate",
    "note": "C6: an entry in the real runs/ does not stop the run"
   },
