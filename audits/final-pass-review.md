@@ -574,9 +574,9 @@ The JSON (also in `mutants-05-06.json`, with exact `old`/`new` texts):
 ### Disposition
 
 Branch `phase-08-fix-r34` for the phase 3 and 4 findings (the C rows are in
-`specs/phases/08-final-pass/validation.md`; the orchestrator renumbers them at merge). The
-phase 7 rows are other fixers' or the orchestrator's: their cells say where each stands, and the
-orchestrator finalizes the pending ones.
+`specs/phases/08-final-pass/validation.md`). The phase 7 rows were other fixers' branches
+(`phase-08-fix-r7-1`, `phase-08-fix-r7-client`, `phase-08-fix-r7-tap`); every branch has merged,
+and their cells give the commit and test of each fix.
 
 | Finding | Severity | Disposition | Commit and test (C row) |
 | --- | --- | --- | --- |
@@ -585,21 +585,21 @@ orchestrator finalizes the pending ones.
 | P8-R3-3 | minor, false claim | reproduced by reading the pinned `schema.ts:2485` (`number`), fixed: walkthrough 03 says `schema.ts` allows `number`, the generated JSON schema (`tap.check`) only `integer` | `0c95cbb`; `tests/test_walkthrough_03_04.py::Doc03Test::test_walkthrough_03_elicit_number_matches_schema_ts` (C82) |
 | P8-R4-1 | minor, docs | reproduced by reading `schema.ts:159-163` (`id` optional on an error response), fixed: lesson 04's answer 1 says no id can be read, the schema allows an error without one, this server only logs | `0c95cbb`; `tests/test_walkthrough_03_04.py::Doc04Test::test_lesson_04_array_has_a_reply_form` (C83) |
 | P8-R4-2 | minor, false claim | reproduced from the fixture (`{"id":1,...}`), fixed: walkthrough 04 says the SDK drops the message at validation and could have answered `-32600` with `id` 1 | `0c95cbb`; `tests/test_walkthrough_03_04.py::Doc04Test::test_walkthrough_04_missing_jsonrpc_has_an_id` (C84) |
-| P8-R7-1 | major | fixing on `phase-08-fix-r7-1` | pending that branch |
+| P8-R7-1 | major | fixed: the SSE parser takes time linear in its input (merged by `6125b1c`) | `167df06`, tests in `d8b3d56`; `tests/test_tap_sse.py::SseParserScalingTest::test_large_event_in_small_pieces_scales_linearly` (C28) |
 | P8-R7-2 | major | reproduced (a fake upstream held its head 3 s, and again a JSON body half sent; the server never saw the client hang up), fixed: a `ClientWatch` covers every response kind and shuts the upstream down on a hang-up, no 502 goes to a gone client, a cut-off body is recorded with `partial`, and the exchange ends with `http-end` by `client` (register row A49, flagged for Stage F) | `c6ae7c5`; `tests/test_tap_http.py::ClientHangUpTest::test_client_gone_before_response_head_closes_upstream`, `::test_client_gone_during_a_json_body_closes_upstream`, `::test_closing_after_a_whole_answer_is_not_a_hang_up` (C120) |
 | P8-R7-3 | major | Stage A | Stage A |
 | P8-R7-4 | minor | done by Stage A: `communicate()` closes the pipe | `e211e4f`; `tests/test_e2e_http.py:363` |
-| P8-R7-5 | minor | fixing on `phase-08-fix-r7-client` | pending that branch |
-| P8-R7-6 | minor | fixing on `phase-08-fix-r7-client` | pending that branch |
-| P8-R7-7 | minor | fixing on `phase-08-fix-r7-client` | pending that branch |
-| P8-R7-8 | minor | fixing on `phase-08-fix-r7-client` | pending that branch |
+| P8-R7-5 | minor | fixed: `HttpSession.close` bounds the wait for the DELETE's answer (merged by `7d560f9`) | `18aa19a`; `tests/test_client_http.py::HttpStreamTest::test_unanswered_delete_is_bounded` (C60) |
+| P8-R7-6 | minor | fixed: a request refused for its `Mcp-Name` leaves no pending entry (merged by `7d560f9`) | `18aa19a`; `tests/test_client_http.py::Era2026Test::test_non_ascii_name_is_refused` (C61) |
+| P8-R7-7 | minor | fixed: a name with edge whitespace is refused before anything is sent (merged by `7d560f9`) | `18aa19a`; `tests/test_client_http.py::Era2026Test::test_name_with_edge_whitespace_is_refused` (C62) |
+| P8-R7-8 | minor | fixed: an error status with a body for another id fails the posted request at once (merged by `7d560f9`) | `18aa19a`; `tests/test_client_http.py::HttpWireTest::test_error_status_with_another_id_fails_the_request_at_once` (C63) |
 | P8-R7-9 | minor | reproduced (a stream ending in a lone CR gave `partial: true`; `finish()` dropped the CR as half a CRLF), fixed: `SseParser.finish()` takes a last lone CR as a line end; a CR at a piece end still waits for the next byte (C28), an Accepted limit | `c6ae7c5`; `tests/test_tap_http.py::SseTest::test_stream_ended_by_a_lone_cr_is_a_whole_event`, `tests/test_tap_sse.py::SseParserFramingTest::test_finish_takes_a_lone_cr_at_the_end_as_a_line_end` (C123) |
-| P8-R7-10 | minor, test gap | fixing on `phase-08-fix-r7-client` | pending that branch |
-| P8-R7-11 | minor, test gap | fixing on `phase-08-fix-r7-client` | pending that branch |
+| P8-R7-10 | minor, test gap | fixed: test gap closed, the negotiated `MCP-Protocol-Version` is on every later request (merged by `7d560f9`) | `18aa19a`; `tests/test_client_http.py::HttpWireTest::test_protocol_version_header_is_the_negotiated_one` (C64) |
+| P8-R7-11 | minor, test gap | fixed: test gap closed, the GET stream is sent with `Accept: text/event-stream` (merged by `7d560f9`) | `18aa19a`; `tests/test_client_http.py::HttpStreamTest::test_stream_opens_before_initialized` (C65) |
 | P8-R7-12 | minor | reproduced (200 simultaneous connections: 71 reset with the default backlog of 5), fixed: `Proxy.request_queue_size = 128` | `c6ae7c5`; `tests/test_tap_http.py::HttpForwardTest::test_many_simultaneous_connections_are_all_answered` (C122) |
 | P8-R7-13 | minor | reproduced (a hang-up behind a pipelined request was never passed on), fixed: the watch uses `POLLRDHUP` where available, so a queued request does not end it; elsewhere an Accepted limit | `c6ae7c5`; `tests/test_tap_http.py::ClientHangUpTest::test_hang_up_behind_a_pipelined_request_is_passed_on` (C121) |
 | P8-R7-14 | minor | reproduced (`fake_mcp_http.py`, DELETE `500` and never answered), fixed: `Lab.close` gives the DELETE `CLOSE_WAIT` (5 s), always closes the SDK client, and throws; `tour`, `server-tour` and the 2026 tour print that as a `FAILED` close step and exit 1 | `ec2de64`; `clients/sdk/test/close.test.ts` (C140) |
-| P8-R7-15 | minor, false claim | fixing on `phase-08-fix-r7-client` | pending that branch |
+| P8-R7-15 | minor, false claim | fixed: the HTTP tour's docstring and lesson 07 say what the pinned server does and what the transport also allows (merged by `7d560f9`) | `922bced`; `tools/check_lessons.py`, `tests/test_lessons.py` (C66) |
 | P8-CL | minor, test hygiene | fixed (Stage A's note on G9): `tools/check_lessons.py` runs each block in its own session and kills its process group at the block's end, so a block that fails, times out or forgets its `kill` leaves nothing running | `c305abc`; `tests/test_lessons.py::BackgroundChildTest` (C142) |
 
 ### The report as written
@@ -1300,7 +1300,7 @@ Branch `phase-08-mutants-08`, `audits/mutants/phase-08.json`; the table and the 
 Branch `phase-08-heavy-lock`. In phase 8 session 6, parallel agents shared one 4-CPU machine and
 serialized their heavy runs (mutation batches, gates, timing tests) with an ad-hoc `flock` on a
 scratch file. Findings are numbered `P8-OPS-<n>`. The design is A52 in
-`audits/autonomous-decisions.md`; the C rows (provisional numbers C215 onward) are in
+`audits/autonomous-decisions.md`; the C rows (C215 to C226) are in
 `specs/phases/08-final-pass/validation.md`. The tool is `tools/heavy.py`; `scripts/gate.sh` uses it.
 
 | Finding | Severity | Disposition | Fix and test (C row) |
