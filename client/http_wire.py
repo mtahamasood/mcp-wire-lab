@@ -267,6 +267,10 @@ class HttpWire(Wire):
                 receiver.start()
             except BaseException:
                 self._receivers.discard(receiver)  # never started: `join` must not see it
+                self._carriers.discard(carrier)  # and nothing else will close its connection
+                if kind == "request" and self._by_request.get(key_of(message["id"])) is carrier:
+                    del self._by_request[key_of(message["id"])]
+                carrier.close()
                 raise
         if kind != "request":
             receiver.join(CONNECT_TIMEOUT)
@@ -444,6 +448,8 @@ class HttpWire(Wire):
                 stream.start()
             except BaseException:
                 self._stream_thread = None  # never started: `join` must not see it
+                self._carriers.discard(carrier)  # and no reader will close its connection
+                carrier.close()
                 raise
         ready.wait(timeout)
         return status[0] if status else None
