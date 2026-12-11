@@ -14,9 +14,9 @@ is never pre-empted: priority only orders the waiters, and a waiter that is stop
 served after the running ones. CMD runs in its own session with MCP_LAB_HEAVY_HELD set to the
 lock path (and MCP_LAB_HEAVY_LOCK to it, made absolute); a heavy.py that sees MCP_LAB_HEAVY_HELD
 naming its own lock runs CMD at once, without queuing. SIGINT, SIGTERM, SIGHUP and SIGQUIT are
-passed on to CMD's process group; before CMD starts they end heavy.py (128+N). As CMD has a
-session of its own, a signal to the caller's process group (or SIGKILL to heavy.py) does not
-reach it: `status` names the command's pid.
+passed on to CMD's process group (so Ctrl-C or closing the terminal reaches CMD through
+heavy.py); before CMD starts they end heavy.py (128+N). As CMD has a session of its own,
+SIGKILL or SIGSTOP to heavy.py does not reach it: `status` names the command's pid.
 --priority defaults to MCP_LAB_HEAVY_PRIORITY, else normal (use high for a short run that blocks
 a merge). --label names the run in status lines (default: the command). --timeout counts from
 CMD's start: SIGTERM to its process group, then SIGKILL after 5 seconds, and exit 124.

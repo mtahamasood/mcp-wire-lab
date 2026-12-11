@@ -9,10 +9,13 @@ cleanup functions are also run on their own by sourcing the gate.
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
+import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -193,7 +196,19 @@ class GateStubTest(unittest.TestCase):
                                 stderr=subprocess.PIPE, text=True)
         self.addCleanup(proc.wait)
         self.addCleanup(proc.kill)
+        self.addCleanup(self.kill_locked_part)
         return proc
+
+    def kill_locked_part(self) -> None:
+        """G4 onward run in a session of their own (heavy.py's command): kill that group too."""
+        try:
+            child = json.loads(Path(f"{self.lock}.holder").read_text()).get("child")
+            cwd = os.readlink(f"/proc/{child}/cwd")
+        except (OSError, ValueError):
+            return
+        if isinstance(child, int) and cwd == os.path.realpath(self.tree):  # this test's gate
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(child, signal.SIGKILL)
 
     def calls(self) -> list[str]:
         return self.log.read_text().splitlines()

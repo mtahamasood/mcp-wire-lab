@@ -190,8 +190,8 @@ rest holding it. `tools/mutate.py` does the same: it checks its spec and `runs/`
 queues (`--check` makes the checks only). `python3 tools/heavy.py status` shows who holds the lock
 and who is waiting. Waiters are served by priority, then in the order they queued; set
 `MCP_LAB_HEAVY_PRIORITY=high` for a short run that blocks a merge (it never interrupts the run
-holding the lock). The locked part runs in a session of its own, so closing the terminal stops it
-(SIGHUP is passed on) but a kill of the terminal's process group reaches only the wrapper:
+holding the lock). The locked part runs in a session of its own: `heavy.py` passes Ctrl-C, SIGTERM
+and the hang-up of a closed terminal on to it, but SIGKILL to `heavy.py` does not reach it, and
 `heavy.py status` names the command's pid. A passing gate removes the entries that appeared in
 `runs/` while it ran; a failing one keeps them, and `tools/mutate.py` will not start until they
 are removed.
