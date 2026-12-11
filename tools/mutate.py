@@ -215,10 +215,10 @@ def run_command(command: str, cwd: Path, timeout: float) -> tuple[int | None, fl
     """Exit code (None on timeout), seconds, failing tests.
 
     Nothing the command started outlives it: on a timeout, and when it has ended, the process
-    group dies and so does every process under the command's tag or in its session (a child in a
-    group of its own, like the tap's upstream, is not in the group). The output goes to a file,
-    not a pipe, so a child that holds it open does not keep the tool waiting after the command
-    has ended.
+    group dies by one signal, and so does every process under the command's tag or in its session
+    (a child in a group of its own, like the tap's upstream, is not in the group). The output
+    goes to a file, not a pipe, so a child that holds it open does not keep the tool waiting
+    after the command has ended.
     """
     tag = uuid.uuid4().hex
     outer = os.environ.get(TAG_VAR)
@@ -241,10 +241,15 @@ def run_command(command: str, cwd: Path, timeout: float) -> tuple[int | None, fl
         try:
             code: int | None = proc.wait(timeout)
         except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            proc.wait()
             code = None
         finally:
+            try:
+                # One signal to the whole group, on a timeout and after a normal end alike: a
+                # member that forks its successor cannot outrun it, as it can outrun the scan.
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
             kill_tagged(tag, proc.pid)
         sink.seek(0)
         out = sink.read().decode(errors="replace")

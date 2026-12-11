@@ -612,13 +612,40 @@ class KillTest(unittest.TestCase):
     @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
     def test_a_group_member_that_cleared_its_environment_dies_with_a_timeout(self) -> None:
         # C164: the whole process group dies, not only the command. The child has lost the tag
-        # (env -i, as scripts/record.sh starts the server) but is in the command's group; it
-        # holds the output, so the run must also end well before the child would.
+        # (env -i, as scripts/record.sh starts the server) but is in the command's group; the
+        # run must also end well before the child would.
         started = time.monotonic()
         code, _, _ = self.run_command(self.child_script(""), 2.0)
         self.assertLess(time.monotonic() - started, 20)
         self.assertIsNone(code)
         self.assertFalse(pid_alive(self.child_pid()), "a member of the group outlived the timeout")
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_a_timeout_kills_the_group_with_one_signal(self) -> None:
+        # C164: the group dies by one signal (killpg), which a member cannot outrun by forking
+        # a successor; the scan of /proc is a second line, not a substitute. With the scan out
+        # of the way, a sleeping env -i member of the command's group must still be dead.
+        with mock.patch.object(mutate, "kill_tagged", lambda *_: None):
+            code, _, _ = self.run_command(self.child_script(""), 2.0)
+        self.assertIsNone(code)
+        time.sleep(0.2)
+        self.assertFalse(pid_alive(self.child_pid()), "a member of the group outlived the timeout")
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_the_group_of_a_command_that_ended_is_killed_with_one_signal(self) -> None:
+        # C164: the same on the way out of a command that ended by itself: its group is killed
+        # by signal, not only found by the scan.
+        script = (
+            "import subprocess, sys\n"
+            "c = subprocess.Popen(['env', '-i', sys.executable, '-c',"
+            " 'import time; time.sleep(60)'], stdout=subprocess.DEVNULL)\n"
+            f"open({str(self.dir / 'child.pid')!r}, 'w').write(str(c.pid))\n"
+        )
+        with mock.patch.object(mutate, "kill_tagged", lambda *_: None):
+            code, _, _ = self.run_command(script, 20.0)
+        self.assertEqual(code, 0)
+        time.sleep(0.2)
+        self.assertFalse(pid_alive(self.child_pid()), "a member of the group outlived the command")
 
     @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
     def test_a_child_that_cleared_its_environment_in_a_group_of_its_own_is_killed(self) -> None:

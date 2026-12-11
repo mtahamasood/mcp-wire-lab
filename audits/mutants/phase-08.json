@@ -453,8 +453,34 @@
    "old": "os.killpg(proc.pid, signal.SIGKILL)",
    "new": "proc.kill()",
    "command": "python3 -m unittest tests.test_mutate",
-   "note": "C164: a timeout kills the command but not its process group (a member that cleared its environment of the tag, as env -i does, lives on)",
-   "equivalent": "the command is started with start_new_session, so its process group is the first group of its own session, and a process that is in that group is in that session (setsid takes a process out of the group as well); kill_tagged kills every process of the session right after, whatever its environment, so the group kill and the leader's kill leave the same nothing alive; test_a_group_member_that_cleared_its_environment_dies_with_a_timeout passes with the mutant for that reason",
+   "note": "C164: the group is not killed by a signal, only the command is; a member that cleared its environment of the tag (env -i) is left to the scan of /proc, which a member that keeps forking its successor can outrun",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-group-kill-dropped",
+   "file": "tools/mutate.py",
+   "old": "                os.killpg(proc.pid, signal.SIGKILL)\n",
+   "new": "                pass\n",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: the group is never sent a signal; only the scan of /proc kills what the command started",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-group-kill-timeout-only",
+   "file": "tools/mutate.py",
+   "old": "            try:\n                # One signal",
+   "new": "            try:\n                if code is not None:\n                    raise ProcessLookupError\n                # One signal",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: the group is killed by signal only on a timeout, not after a command that ended by itself",
+   "timeout": 60
+  },
+  {
+   "id": "p8-mutate-group-gone-raises",
+   "file": "tools/mutate.py",
+   "old": "except ProcessLookupError:",
+   "new": "except KeyError:",
+   "command": "python3 -m unittest tests.test_mutate",
+   "note": "C164: an empty group (a command that ended and left nothing) raises out of run_command",
    "timeout": 60
   },
   {
@@ -1504,8 +1530,8 @@
   {
    "id": "p8-mutate-timeout-reap-dropped",
    "file": "tools/mutate.py",
-   "old": "            os.killpg(proc.pid, signal.SIGKILL)\n            proc.wait()\n",
-   "new": "            os.killpg(proc.pid, signal.SIGKILL)\n",
+   "old": "            proc.wait()\n            kill_tagged(tag, proc.pid)\n",
+   "new": "            kill_tagged(tag, proc.pid)\n",
    "command": "python3 -m unittest tests.test_mutate",
    "note": "C164: a command killed on a timeout is not waited for (left a zombie)",
    "timeout": 60
@@ -1513,10 +1539,10 @@
   {
    "id": "p8-mutate-end-kill-dropped",
    "file": "tools/mutate.py",
-   "old": "        finally:\n            kill_tagged(tag, proc.pid)\n",
-   "new": "        finally:\n            pass\n",
+   "old": "            kill_tagged(tag, proc.pid)\n",
+   "new": "            pass\n",
    "command": "python3 -m unittest tests.test_mutate",
-   "note": "C173: a child left behind by a command that ended is not killed",
+   "note": "C173: a child left behind by a command that ended is not killed by the scan",
    "timeout": 60
   },
   {
@@ -1589,7 +1615,7 @@
    "new": "        if not name.isdigit():",
    "command": "python3 -m unittest tests.test_mutate",
    "note": "C173: the tool's own pid is not skipped",
-   "equivalent": "the tool's own environment does not hold the tag (only the command is given it), so its own pid is never in the list"
+   "equivalent": "the tool's own environment does not hold the tag (only the command is given it), and the tool is not in the command's session (the command leads a new one), so its own pid is never in the list"
   },
   {
    "id": "p8-mutate-kill-one-round",
