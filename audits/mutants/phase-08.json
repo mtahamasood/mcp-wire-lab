@@ -1739,10 +1739,9 @@
    "file": "client/tour.py",
    "old": "self.wait_for_progress(\"tour-cancel\", 1, CANCEL_FIRST_WAIT)",
    "new": "self.wait_for_progress(\"tour-cancel\", 1)",
-   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
-   "note": "C206: the wait for the first progress is the default NOTE_WAIT, not CANCEL_FIRST_WAIT",
-   "timeout": 180,
-   "equivalent": "the wait is only an upper bound on when the first progress arrives, and the default wait (NOTE_WAIT, 5 s) is still longer than the step (2 s) plus the 700 ms the test's tap holds the request; the two differ only for a progress later than that, which no test of C206 makes"
+   "command": "python3 -m unittest tests.test_e2e.CancelSlowFirstProgressTest",
+   "note": "C206: the wait for the first progress is the default NOTE_WAIT, not CANCEL_FIRST_WAIT; a first progress between 5 s and 7 s after the request is not waited for",
+   "timeout": 180
   },
   {
    "id": "p8-cancel-raw-no-wait",
@@ -1812,10 +1811,9 @@
    "file": "clients/sdk/src/tour.ts",
    "old": "> progressSeen, CANCEL_FIRST_WAIT);",
    "new": "> progressSeen, NOTE_WAIT);",
-   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
-   "note": "C206: the SDK tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT",
-   "timeout": 180,
-   "equivalent": "the wait is only an upper bound on when the first progress arrives, and the default wait (NOTE_WAIT, 5 s) is still longer than the step (2 s) plus the 700 ms the test's tap holds the request; the two differ only for a progress later than that, which no test of C206 makes"
+   "command": "python3 -m unittest tests.test_e2e.CancelSlowFirstProgressTest",
+   "note": "C206: the SDK tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT; a first progress between 5 s and 7 s after the request is not waited for",
+   "timeout": 180
   },
   {
    "id": "p8-cancel-sdk-no-wait",
@@ -1876,10 +1874,9 @@
    "file": "clients/sdk/src/era.ts",
    "old": "> progressSeen, CANCEL_FIRST_WAIT);",
    "new": "> progressSeen, NOTE_WAIT);",
-   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
-   "note": "C206: the SDK 2026 tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT",
-   "timeout": 180,
-   "equivalent": "the wait is only an upper bound on when the first progress arrives, and the default wait (NOTE_WAIT, 5 s) is still longer than the step (2 s) plus the 700 ms the test's tap holds the request; the two differ only for a progress later than that, which no test of C206 makes"
+   "command": "python3 -m unittest tests.test_e2e.CancelSlowFirstProgressTest",
+   "note": "C206: the SDK 2026 tour's wait for the first progress is NOTE_WAIT, not CANCEL_FIRST_WAIT; a first progress between 5 s and 7 s after the request is not waited for",
+   "timeout": 180
   },
   {
    "id": "p8-cancel-era-no-wait",
@@ -1897,6 +1894,51 @@
    "new": "",
    "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
    "note": "C206: the SDK 2026 tour never aborts the call, so no cancellation is sent",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-raw-no-last-wait",
+   "file": "client/tour.py",
+   "old": "            self.wait_for_progress(\"tour-cancel\", 2)\n",
+   "new": "",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the raw tours do not wait for the cancelled call's last progress, so a late result would never be seen",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-no-last-wait",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "const late = await traffic.waitFor(\n      () => this.lab.errors.slice(before).some((e) => e.includes(\"progress notification\")), NOTE_WAIT);",
+   "new": "const late = true;",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour does not wait for the cancelled call's late progress, so a late result would never be seen",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-no-last-wait",
+   "file": "clients/sdk/src/era.ts",
+   "old": "const late = await traffic.waitFor(() => this.errors.slice(before).some((e) => e.includes(\"progress notification\")), NOTE_WAIT);",
+   "new": "const late = true;",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour does not wait for the cancelled call's late progress, so a late result would never be seen",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-sdk-wait-second",
+   "file": "clients/sdk/src/tour.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": "> progressSeen + 1, CANCEL_FIRST_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK tour cancels after the second progress, not the first",
+   "timeout": 180
+  },
+  {
+   "id": "p8-cancel-era-wait-second",
+   "file": "clients/sdk/src/era.ts",
+   "old": "> progressSeen, CANCEL_FIRST_WAIT);",
+   "new": "> progressSeen + 1, CANCEL_FIRST_WAIT);",
+   "command": "python3 -m unittest tests.test_e2e.CancelWindowTest",
+   "note": "C206: the SDK 2026 tour cancels after the second progress, not the first",
    "timeout": 180
   }
  ]
