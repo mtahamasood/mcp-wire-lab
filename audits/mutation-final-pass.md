@@ -22,7 +22,7 @@ its markers, and its row below is updated with it.
 | --- | --- | --- | --- | --- | --- | --- |
 | 5 | `audits/mutants/phase-05.json` | 31 | 31 | 0 | 0 | 2026-11-14 |
 | 6 | `audits/mutants/phase-06.json` | 68 | 65 | 3 | 0 | 2026-11-14 |
-| 7 | `audits/mutants/phase-07.json` | 211 | 194 | 17 | 0 | 2026-12-03 |
+| 7 | `audits/mutants/phase-07.json` | 211 | 198 | 13 | 0 | 2026-12-03, 2026-12-11 |
 | 8 | `audits/mutants/phase-08.json` | (not yet run) | | | | |
 
 The first run of phase 5 gave 27 killed and 4 survivors; of phase 6, 53 killed and 15 survivors.
@@ -33,8 +33,9 @@ phase 5 C1 17 and C2 14; phase 6 C2 12, C3 8, C4 13, C5 14, C9 4 and C16 17. Row
 `tap.check` also guards) were not mutated.
 
 The first full run of phase 7 gave 126 killed, 66 survivors and 19 equivalent; the survivors were
-killed by 63 new tests (rows C180-C191 of Stage B's `validation.md`) and the file was run again, with
-the result in the table above. Every `yes` row of phase 7 has mutants (section below); rows C3 and
+killed by 63 new tests (rows C180-C191 of Stage B's `validation.md`), the file was run again, and
+four marks that the review of the run showed wrong were replaced by four more tests and a re-run of
+those mutants, with the result in the table above. Every `yes` row of phase 7 has mutants (section below); rows C3 and
 C5, which it marks `no`, and the Stage B rows C120-C123, C203 and C205 have some too.
 
 The mutants began as the reviewers' 30 hand mutants (`audits/final-pass-review.md`, *Mutation
@@ -201,23 +202,31 @@ Commands: `python3 -m unittest tests.test_client_modern` for `client/modern.py` 
 ## Phase 7: `tap/http.py` and `client/http_wire.py`
 
 <!-- BEGIN phase 7 -->
-Run on 2026-12-03 (batches of the file, one `--only` list each, under the shared lock) and 2026-12-11
-(the five re-runs below). The file `audits/mutants/phase-07.json` holds 211 mutants: 102 of
-`tap/http.py`, 106 of `client/http_wire.py` and 3 of `client/modern_http.py`. Each mutant's command
-runs the test modules that cover its file (the tap's `tests.test_tap_sse`, `tests.test_tap_http`,
-`tests.test_tap_http_pump`; the client's `tests.test_client_http`), as the file lists. Result: **194
-killed, 17 equivalent, 0 survivors, 0 errors**. By row (a mutant of two rows counts in both): C2 46,
-C4 30, C11 17, C12 29, C13 1, C14 15, C15 22, C24 18, C25 2 of phase 7's `yes` rows, so each has
-mutants; C3 2 and C5 7 of rows phase 7 marks `no`; and C120 20, C121 5, C122 1, C123 3, C203 3 and
-C205 6 of the rows added by Stage B and the Stage A follow-ups to the code of this part.
+Run on 2026-12-03 (batches of the file, one `--only` list each, under the shared lock) and on
+2026-12-11 (five re-runs and, after the review of this section, one re-run of four mutants). The file
+`audits/mutants/phase-07.json` holds 211 mutants: 102 of `tap/http.py`, 106 of `client/http_wire.py`
+and 3 of `client/modern_http.py`. Each mutant's command runs the test modules that cover its file
+(the tap's `tests.test_tap_sse`, `tests.test_tap_http`, `tests.test_tap_http_pump`; the client's
+`tests.test_client_http`), as the file lists. Result: **198 killed, 13 equivalent, 0 survivors, 0
+errors**. By row (a mutant of two rows counts in both): C2 46, C4 30, C11 17, C12 29, C13 1, C14 15,
+C15 22, C24 18, C25 2 of phase 7's `yes` rows, so each has mutants; C3 2 and C5 7 of rows phase 7
+marks `no`; and C120 20, C121 5, C122 1, C123 3, C203 3 and C205 6 of the rows added by Stage B and
+the Stage A follow-ups to the code of this part.
 
-The first full run (before the tests of rows C180-C191) gave, for the tap, 65 killed, 29 survived and
-8 equivalent, and for the client, 61 killed, 37 survived and 11 equivalent: 66 survivors. They were
-disposed by 63 new tests in four modules (`tests/test_tap_sse.py`, `tests/test_tap_http.py`, the new
-in-process `tests/test_tap_http_pump.py`, `tests/test_client_http.py`), each shown red on its mutant
-and green on the code, and the file was run again in full (above). Mutants whose results are
-`killed` here are killed by a failing test of their module; the column *killed by* names the failing
-tests, the new ones marked `(new)` (the two named first, then the count of the others).
+The first full runs (the tap's 102 mutants and the client's 109, before the tests of rows
+C180-C191) gave, for the tap, 65 killed, 29 survived and 8 equivalent, and for the client, 61
+killed, 37 survived and 11 equivalent: 126 killed, 66 survivors, 19 equivalent. The file had 202
+mutants when the first agent left it unrun; the 9 mutants of C203 and C205 were added before these
+runs, which covered all 211. The numbers are those written down at the time (the work notes of
+2026-11-16); the run tables were not kept. The 66 survivors were disposed by 63 new tests in four
+modules (`tests/test_tap_sse.py`, `tests/test_tap_http.py`, the new in-process
+`tests/test_tap_http_pump.py`, `tests/test_client_http.py`), each shown red on its mutant and green
+on the code. The review of this section (2026-12-11) then found four of the 17 equivalent marks wrong;
+each got a test (four more, 67 in all) and the four mutants were run again (below). The file was run
+in full in batches (tap 54, 24 and 24 mutants, client 54 and 55) with the tests as they stood
+after the survivors' tests; the verdicts below are those batches' except for the mutants named
+in the next sections, which were re-run alone. Where the column *killed by* names tests, the failing tests are
+listed, the new ones marked `(new)` (the two named first, then the count of the others).
 
 | id | row | target | change | verdict | killed by |
 | --- | --- | --- | --- | --- | --- |
@@ -307,8 +316,8 @@ tests, the new ones marked `(new)` (the two named first, then the count of the o
 | `p7-watch-shutdown-rd` | C120 | `tap/http.py` | the upstream socket is shut for reading only | killed | `tests/test_tap_http_pump.py::ClientWatchTest::test_leaving_wakes_the_reader_and_the_server_sees_the_disconnect` (new) |
 | `p7-watch-shutdown-off` | C120 | `tap/http.py` | the upstream is not shut down | killed | `tests/test_tap_http.py::ClientHangUpTest::test_a_request_queued_behind_an_open_stream_is_not_itself_a_hang_up` (new), `tests/test_tap_http_pump.py::ClientWatchTest::test_leaving_wakes_the_reader_and_the_server_sees_the_disconnect` (new) (+5 more) |
 | `p7-watch-upstream-none` | C120 | `tap/http.py` | a hang-up before the watch has an upstream shuts it down (the server's own path never reaches it, but the guard is code, and the in-process tests call `client_left` on a watch that was never started) | killed | `tests/test_tap_http_pump.py::LeavingWithTheLastBytesTest::test_a_body_the_client_leaves_as_it_ends_has_no_end_by_client` (new), `tests/test_tap_http_pump.py::LeavingWithTheLastBytesTest::test_a_client_that_leaves_before_the_end_is_ended_by_the_client` (new) (+7 more) |
-| `p7-watch-poll-error` | C120 | `tap/http.py` | a poll error ends the watch without a hang-up | equivalent | equivalent: `poll` raises OSError only for a closed or invalid descriptor; the watch then runs only after the exchange is over, when `_done` is set and `client_left` does nothing. |
-| `p7-watch-period` | C120 | `tap/http.py` | a finished exchange's watch lingers for a minute | equivalent | equivalent: the period only bounds how long a watch thread outlives its exchange; a hang-up wakes the poll at once and `client_left` ignores a finished exchange. |
+| `p7-watch-poll-error` | C120 | `tap/http.py` | a poll error ends the watch without a hang-up | equivalent | equivalent: on Linux `poll` does not raise for a closed or invalid descriptor (it returns POLLNVAL, which breaks the loop as a hang-up in both versions); the `except OSError` branch is left for ENOMEM, since EINTR is retried (PEP 475), and no test can cause that. |
+| `p7-watch-period` | C120 | `tap/http.py` | a finished exchange's watch lingers for a minute | killed | `tests/test_tap_http_pump.py::WatchEndsWithTheExchangeTest::test_the_watch_of_a_finished_exchange_ends_soon_on_a_kept_open_connection` (new) |
 | `p7-watch-fallback-queued-ends` | C121 | `tap/http.py` | where there is no POLLRDHUP, a queued request counts as a hang-up | killed | `tests/test_tap_http_pump.py::ClientWatchTest::test_without_pollrdhup_a_queued_request_ends_the_watch_and_eof_is_a_hang_up` (new), `tests/test_tap_http.py::HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` |
 | `p7-watch-fallback-eof` | C121 | `tap/http.py` | where there is no POLLRDHUP, the data test is reversed | killed | `tests/test_tap_http_pump.py::ClientWatchTest::test_without_pollrdhup_a_queued_request_ends_the_watch_and_eof_is_a_hang_up` (new), `tests/test_tap_http.py::HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` |
 | `p7-exch-end-for-streams` | C120 | `tap/http.py` | an event stream the client left gets a second http-end | killed | `tests/test_tap_http_pump.py::WriteFailureTest::test_a_failed_write_of_an_event_is_a_hang_up` (new), `tests/test_tap_http.py::ClientHangUpTest::test_hang_up_behind_a_pipelined_request_is_passed_on` (+2 more) |
@@ -318,8 +327,8 @@ tests, the new ones marked `(new)` (the two named first, then the count of the o
 | `p7-relay-502-always` | C120 | `tap/http.py` | a client that left before the head still gets a 502 recorded | killed | `tests/test_tap_http.py::ClientHangUpTest::test_client_gone_before_response_head_closes_upstream`, `tests/test_tap_http.py::HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` |
 | `p7-relay-502-never` | C5 | `tap/http.py` | an unreachable upstream gets no 502 | killed | `tests/test_tap_http.py::HttpForwardTest::test_upstream_down_gives_502`, `tests/test_tap_http.py::HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` |
 | `p7-open-no-watch` | C120 | `tap/http.py` | no watch is started | killed | `tests/test_tap_http.py::ClientHangUpTest::test_a_request_queued_behind_an_open_stream_is_not_itself_a_hang_up` (new), `tests/test_tap_http.py::ClientHangUpTest::test_client_gone_before_response_head_closes_upstream` (+4 more) |
-| `p7-open-stop-on-fail` | C120 | `tap/http.py` | the watch is not stopped when the upstream failed | equivalent | equivalent: `exchange` stops the watch in its `finally` as soon as `relay` returns, on the same thread, so the line in `open_upstream` only brings the stop forward. |
-| `p7-relay-finally-stop` | C120 | `tap/http.py` | `relay` does not stop the watch itself | equivalent | equivalent: `exchange` stops the watch in its `finally` right after `relay` returns, on the same thread. |
+| `p7-open-stop-on-fail` | C120 | `tap/http.py` | the watch is not stopped when the upstream failed | killed | `tests/test_tap_http_pump.py::WatchEndsWithTheExchangeTest::test_a_502_the_tap_gave_is_not_ended_by_a_client_leaving_after_it` (new) |
+| `p7-relay-finally-stop` | C120 | `tap/http.py` | `relay` does not stop the watch itself | equivalent | equivalent: equivalent but for a scheduling race: `exchange` stops the watch in its `finally` right after `relay` returns, and nothing is written to the client between `conn.close()` and that stop; only a hang-up that the watch sees in those few instructions would set `gone` (and so `close_connection`) in the mutant and not in the original, and no test can aim at that interleaving. The stop in `open_upstream` before the 502 is another case (`p7-open-stop-on-fail`). |
 | `p7-relay-head-oserror` | C120 | `tap/http.py` | a failed write of the response head is not a hang-up | killed | `tests/test_tap_http_pump.py::WriteFailureTest::test_a_failed_write_of_the_response_head_is_a_hang_up` (new), `tests/test_tap_http.py::HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` |
 | `p7-pump-body-oserror` | C120 | `tap/http.py` | a failed write of a body piece is not a hang-up | killed | `tests/test_tap_http_pump.py::WriteFailureTest::test_a_failed_write_of_a_body_piece_is_a_hang_up` (new), `tests/test_tap_http.py::HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` |
 | `p7-pump-stream-oserror` | C120 | `tap/http.py` | a failed write of an event is not a hang-up | killed | `tests/test_tap_http_pump.py::WriteFailureTest::test_a_failed_write_of_an_event_is_a_hang_up` (new), `tests/test_tap_http.py::HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` |
@@ -336,7 +345,7 @@ tests, the new ones marked `(new)` (the two named first, then the count of the o
 | `p7-wire-version-overwritten` | C11 | `client/http_wire.py` | a later response to the initialize id replaces the negotiated version | killed | `tests/test_client_http.py::HttpWireDetailTwoTest::test_the_version_is_fixed_by_the_first_answer_to_initialize` (new) |
 | `p7-wire-version-any-response` | C11 | `client/http_wire.py` | the first response of any request fixes the version | killed | `tests/test_client_http.py::HttpWireDetailTwoTest::test_an_answer_to_another_request_does_not_fix_the_version` (new) |
 | `p7-wire-init-key-unset` | C11 | `client/http_wire.py` | the initialize id is not remembered | killed | `tests/test_client_http.py::HttpWireDetailTwoTest::test_an_answer_to_another_request_does_not_fix_the_version` (new), `tests/test_client_http.py::HttpWireDetailTwoTest::test_the_version_is_fixed_by_the_first_answer_to_initialize` (new) (+2 more) |
-| `p7-wire-session-any-status` | C11 | `client/http_wire.py` | the session id is read from any initialize answer | equivalent | equivalent: a non-200 answer to `initialize` carries no `Mcp-Session-Id`, so `getheader` gives None, which is what `session_id` already is. |
+| `p7-wire-session-any-status` | C11 | `client/http_wire.py` | the session id is read from any initialize answer | killed | `tests/test_client_http.py::HttpWireDetailTest::test_a_session_id_sent_with_a_refused_initialize_is_not_a_session` (new) |
 | `p7-wire-session-never-set` | C11 | `client/http_wire.py` | the session id is never remembered | killed | `tests/test_client_http.py::HttpWireDetailTest::test_a_404_hangs_up_every_other_open_stream` (new), `tests/test_client_http.py::HttpWireDetailTwoTest::test_a_second_close_sends_no_second_delete` (new) (+6 more) |
 | `p7-wire-202-not-skipped` | C12 | `client/http_wire.py` | a 202 is treated as an error status | killed | `tests/test_client_http.py::HttpWireDetailTest::test_a_cancelled_request_is_not_reported_as_a_failed_post` (new), `tests/test_client_http.py::HttpWireTest::test_202_and_empty_events_are_skipped` |
 | `p7-wire-deliver-empty-lines` | C12 | `client/http_wire.py` | an empty-data event goes to the line handler | killed | `tests/test_client_http.py::HttpWireTest::test_202_and_empty_events_are_skipped` |
@@ -429,62 +438,99 @@ tests, the new ones marked `(new)` (the two named first, then the count of the o
 | `p7-wire-receivers-unfiled` | C205 | `client/http_wire.py` | the receiver threads are not filed, so close has none to wait for | killed | `tests/test_client_http.py::HttpStreamTest::test_close_waits_for_the_receivers` |
 | `p7-wire-receivers-kept` | C205 | `client/http_wire.py` | a finished receiver stays filed | equivalent | equivalent: a finished thread is joined at once, so the set holding it longer changes nothing a caller can see (only memory until the wire is dropped). |
 | `p7-wire-join-nothing` | C205 | `client/http_wire.py` | join waits for nothing | killed | `tests/test_client_http.py::HttpStreamTest::test_close_waits_for_the_receivers` |
-| `p7-wire-join-stream-dropped` | C205 | `client/http_wire.py` | join does not wait for the GET stream thread | equivalent | equivalent: `HttpSession.close` calls `wait_stream_end(grace)` before `join`, so the stream thread has ended or been given its whole grace already. |
+| `p7-wire-join-stream-dropped` | C205 | `client/http_wire.py` | join does not wait for the GET stream thread | killed | `tests/test_client_http.py::HttpWireDetailTwoTest::test_close_waits_for_the_reader_of_a_get_stream_the_server_keeps_open` (new) |
 | `p7-close-no-join` | C205 | `client/http_wire.py` | close does not wait for the reader threads | killed | `tests/test_client_http.py::HttpStreamTest::test_close_waits_for_the_receivers` |
 | `p7-close-join-before-hangup` | C205 | `client/http_wire.py` | close waits for the readers before it hangs up their connections | killed | `tests/test_client_http.py::HttpWireDetailTwoTest::test_close_hangs_up_the_open_streams_before_it_waits_for_their_readers` (new), `tests/test_client_http.py::HttpStreamTest::test_get_stream_delivers_requests_and_notifications` |
 
 ### Survivors of the first run, and what became of them
 
-The 66 survivors were killed by the new tests; the table groups the tests by their C row. The
-first-run table itself was not kept, so the last column lists the mutants whose every failing test
-in the clean run is a new test (55 mutants in all). The other first-run survivors are failed by an
-older test too in the clean run, so they cannot be told from mutants the old tests always killed and
-are not listed.
+The 66 survivors of the first full runs were killed by the new tests; the table groups the tests by
+their C row. The first-run tables were not kept, so the last column lists the mutants whose every
+failing test in the clean run is a new test (59 mutants, among them the four of the review below).
+The other first-run survivors are failed by an older test too in the clean run, so they cannot be
+told from mutants the old tests always killed and are not listed.
 
 | Row | Group | New tests | Mutants failing on them | Killed only by new tests |
 | --- | --- | --- | --- | --- |
 | C180 | tap SSE parser: field names, event reset | 2 | 31 | `p7-sse-field-case`, `p7-sse-field-prefix` |
 | C181 | forwarder: record before forward, content type, end of answer, no-body answers | 9 | 18 | `p7-fwd-body-close-conn`, `p7-fwd-body-terminator`, `p7-fwd-head-has-body`, `p7-fwd-no-body-304`, `p7-fwd-record-after-last-piece`, `p7-fwd-stream-close-conn` |
 | C182 | forwarder: `completed` flag, who ends the exchange, write failures | 8 | 20 | `p7-fwd-body-completed-unset`, `p7-fwd-nobody-completed-unset`, `p7-fwd-stream-by-ignores-completed`, `p7-fwd-stream-completed-unset` |
-| C183 | client watch (hang-up detection) | 5 | 12 | `p7-watch-shutdown-rd`, `p7-watch-shutdown-wr` |
+| C183 | client watch (hang-up detection), its stop | 7 | 14 | `p7-open-stop-on-fail`, `p7-watch-period`, `p7-watch-shutdown-rd`, `p7-watch-shutdown-wr` |
 | C184 | lifecycle: `TCP_NODELAY`, daemon threads, drain | 4 | 3 | `p7-fwd-nodelay`, `p7-proxy-daemon-threads`, `p7-proxy-drain-off` |
-| C185 | client: version and session headers, `initialize` | 4 | 10 | `p7-http-init-version-unchecked`, `p7-wire-init-has-session`, `p7-wire-version-any-response`, `p7-wire-version-overwritten` |
+| C185 | client: version and session headers, `initialize` | 5 | 11 | `p7-http-init-version-unchecked`, `p7-wire-init-has-session`, `p7-wire-session-any-status`, `p7-wire-version-any-response`, `p7-wire-version-overwritten` |
 | C186 | client: `sse_data`, content type, blank body | 7 | 13 | `p7-sse-client-empty-yield`, `p7-sse-client-event-is-data`, `p7-sse-client-join`, `p7-sse-client-rstrip-lf`, `p7-sse-client-tail-dispatched`, `p7-wire-deliver-blank-body`, `p7-wire-deliver-ct-case`, `p7-wire-deliver-ct-params` |
 | C187 | client: error status and end of session | 8 | 22 | `p7-wire-404-any-session`, `p7-wire-any-4xx-ends`, `p7-wire-end-session-keeps-connections`, `p7-wire-fail-post-keeps-pending`, `p7-wire-line-errors-escape`, `p7-wire-receive-error-never`, `p7-wire-refused-any-kind`, `p7-wire-server-requests-unlisted`, `p7-wire-write-after-close` |
 | C188 | client: GET stream | 6 | 13 | `p7-hangup-closed-flag`, `p7-http-init-stream-ignores-flag`, `p7-wire-stream-end-always-server`, `p7-wire-stream-error-always-reported`, `p7-wire-stream-error-end-always-server`, `p7-wire-stream-error-unreported`, `p7-wire-stream-head-not-awaited`, `p7-wire-stream-status-lost` |
 | C189 | client: close and cancel | 4 | 12 | `p7-abandon-always-hangs-up`, `p7-close-twice`, `p7-hangup-closed-flag`, `p7-wire-receive-error-always` |
 | C190 | client: 2026-07-28 request headers | 3 | 11 | `p7-era-ascii-control`, `p7-era-ascii-del`, `p7-era-name-extra`, `p7-era-no-version` |
-| C191 | client: C203 bound and C205 order | 3 | 12 | `p7-close-stream-not-awaited`, `p7-wire-next-post-wait-unbounded` |
+| C191 | client: C203 bound and C205 order | 4 | 13 | `p7-close-stream-not-awaited`, `p7-wire-join-stream-dropped`, `p7-wire-next-post-wait-unbounded` |
 
-### Marked equivalent in the file, but killed in a batch
+### Marks that were wrong or doubtful
 
-Six mutants carried an `equivalent` mark and were reported `killed` by the batches, so they were
-checked alone:
+Six mutants carried an `equivalent` mark and were reported `killed` by the batches; five of them
+were run again alone (the sixth, `p7-sse-client-empty-yield`, is killed by a new test of `sse_data`
+itself, which the mark's reason did not cover, and lost its mark).
 
-| Mutant | Batch result | Result alone | Disposition |
+| Mutant | In the batches | Run alone | Disposition |
 | --- | --- | --- | --- |
-| `p7-watch-poll-error`, `p7-watch-period`, `p7-open-stop-on-fail`, `p7-relay-finally-stop` | each killed after about 30 s by `HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` alone, in a batch that ran next to another | re-run together alone under the lock: all four survived (30 to 31 s, the test's own time) | equivalent, mark kept: the batch kill was a load failure of a slow, timing-sensitive test |
-| `p7-wire-session-any-status` | killed by `HttpStreamTest::test_get_stream_delivers_requests_and_notifications` alone | re-run alone: survived | equivalent, mark kept (a non-200 `initialize` answer has no `Mcp-Session-Id` to read) |
-| `p7-sse-client-empty-yield` | killed by the new `SseDataTest::test_only_data_lines_count_and_comments_are_skipped` | not re-run: the test reads `sse_data` itself, which the mark's reason (`_deliver` skips empty data) did not cover | **killed**; the mark is dropped |
+| `p7-watch-poll-error`, `p7-watch-period`, `p7-open-stop-on-fail`, `p7-relay-finally-stop` | each killed (about 30 s for the whole mutant command, three test modules) by `HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` alone, in batches that ran side by side | all four survived | see below |
+| `p7-wire-session-any-status` | killed by `HttpStreamTest::test_get_stream_delivers_requests_and_notifications` alone | survived | see below |
+
+Those batch kills were assertion failures (`FAIL`, not a subprocess timeout) whose messages
+`tools/mutate.py` does not keep, so what caused them is not known; that the tests that failed are
+slow or load-sensitive is a guess, and no test of those mutants' behaviour existed. Running alone,
+the five survived because nothing tested them, and the review (reproducing each with a probe on an
+unmutated and a mutated copy) showed that four of the five are not equivalent:
+
+| Mutant | What the mutant changes | New test (row) | Result |
+| --- | --- | --- | --- |
+| `p7-wire-session-any-status` | the client keeps a session id that came with a refused `initialize` (the spec sends it with the `InitializeResult`) and then DELETEs a session it was never given | `HttpWireDetailTest::test_a_session_id_sent_with_a_refused_initialize_is_not_a_session` (C185) | killed; red on the mutant 3 of 3, green on the code |
+| `p7-wire-join-stream-dropped` | `close` returns while the reader of a GET stream the server keeps open (DELETE refused) is still running; only `join` waits for it | `HttpWireDetailTwoTest::test_close_waits_for_the_reader_of_a_get_stream_the_server_keeps_open` (C191); the reader's exit is slowed by 0.4 s in `Carrier.close` and `grace` is 1 s, so the result does not depend on the scheduler | killed; red 3 of 3, green |
+| `p7-open-stop-on-fail` | the watch is still running while the tap writes its own `502`, so a client that reads it and hangs up gets `http-end` by `client` for an exchange the tap answered (9 of 15 runs without a hook) | `WatchEndsWithTheExchangeTest::test_a_502_the_tap_gave_is_not_ended_by_a_client_leaving_after_it` (C183); deterministic by a hook that holds the handler after the `502` until the client has hung up and a watch, if one is running, has reported it (up to 1 s; the code as it is runs no watch and passes whatever the timing) | killed; red 5 of 5, green |
+| `p7-watch-period` | with a 60 s period every finished exchange leaves a watch thread running for up to a minute (30 threads after 30 exchanges on one connection) | `WatchEndsWithTheExchangeTest::test_the_watch_of_a_finished_exchange_ends_soon_on_a_kept_open_connection` (C183); waits for the condition (five watches started, none running) with a 5 s bound that only a failure reaches | killed; red 2 of 2, green |
+
+The four were run again alone in one `mutate.py --only` batch under the lock: 4 killed, each by
+its new test and by no other. The marks of those four are dropped. The other two marks stay, with
+reasons corrected: `p7-watch-poll-error` (on Linux `poll` returns POLLNVAL for a closed descriptor
+and does not raise, so the `except OSError` branch is left to ENOMEM, which no test can cause) and
+`p7-relay-finally-stop` (equivalent but for a scheduling race: `exchange` stops the watch right
+after `relay` returns and nothing is written to the client between; only a hang-up seen in those
+few instructions differs, and no test can aim at it; the stop in `open_upstream` is the other
+case, above).
 
 Other marks changed along the way: `p7-sse-finish-buffer-kept` and `p7-watch-upstream-none` were
-marked equivalent at the start and are killed (the first by `SseParserFramingTest::test_finish_returns_the_cut_off_event_as_partial`,
-the second by the new in-process tests of `tests/test_tap_http_pump.py`); their marks were dropped.
+marked equivalent at the start and are killed (the first by
+`SseParserFramingTest::test_finish_returns_the_cut_off_event_as_partial`, the second by the new
+in-process tests of `tests/test_tap_http_pump.py`); their marks were dropped.
 
 ### Findings
 
 - No spec gap: every survivor was a missing test of behaviour the spec states (or a detail it leaves
   to the code, now pinned by a test), or equivalent. No register row was needed.
 - No change to `tap/http.py`, `client/http_wire.py` or `client/modern_http.py` was needed.
-- The kills were checked for their reason: in the batches 87 mutants were failed by one test only; each
-  of those tests checks that mutant's behaviour, except the four tap mutants above (load failures,
-  now equivalent) and `p7-wire-session-any-status` (the same). No mutant is killed only by the known flake
+- The kills were checked for their reason: in the batches 87 mutants were failed by one test only;
+  each of those tests checks that mutant's behaviour, except the five of the table above, whose
+  batch kills were not for their reason. No mutant is killed only by the known flake
   `HttpModesTest::test_manual_posts_typed_line_verbatim` (two mutants have it among other tests).
-- `tests.test_tap_http.HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` takes about 30 s
-  and failed under load in a batch that shared the CPUs.
+- `HttpRecordTest::test_trace_loads_in_show_and_check_unchanged` (review finding F7) failed in 22 of 24
+  rows of the batch that ran next to another batch, and in 18 of 54 rows of that other one, also for
+  mutants that cannot change its result (for example `p7-fwd-kind-case`), but in none of the rows of the
+  batches that ran alone except those of mutants that do change it. Run alone under the lock on
+  2026-12-11 it passed 10 of 10 with four busy Python loops on the machine (about 1.6 s a run) and 32
+  of 32 as four copies at once (eight rounds); it also passes in the gate. So the failures were not
+  reproduced, the failure text of the batch runs was not kept (`tools/mutate.py` keeps only the names
+  of the failing tests), and the cause is not known: they happened when two mutation batches
+  shared the machine, which is one reason the later batches ran one at a time. The test was not
+  changed (no cause is visible). A mutant whose only failing test is this one has been re-run alone
+  (the five above); no kill rests on it alone any more.
+- Closing a client's HTTP session cannot hang up a close-delimited event stream (the review's
+  finding F10): recorded in phase 7's *Accepted limits*, not fixed.
+- The re-runs after the first full runs (five alone, then four) are beyond the one re-run per file
+  that RP6 allows; the over-cap re-runs of this branch and of phase 8 are covered by A53 in
+  `audits/autonomous-decisions.md`.
 - `tools/mutate.py` leaves alive the child server (`http_upstream.py`) of a tap mutant that hangs the
-  tests and is timed out, because the tap starts it in its own process group (P8-MU-1, reported
-  by the phase 8 mutation work of `tools/mutate.py`). The children of these runs were killed by hand.
+  tests and is timed out, because the tap starts it in its own process group (P8-MU-1, reported by
+  the phase 8 mutation work of `tools/mutate.py`). The children of these runs were killed by hand.
 <!-- END phase 7 -->
 
 ## Phase 8: `tools/mutate.py` and `clients/sdk/src/order.ts`
