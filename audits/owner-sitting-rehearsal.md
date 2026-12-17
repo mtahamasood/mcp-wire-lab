@@ -73,8 +73,8 @@ marked otherwise.
 
 | Id | By | Where | Finding | Checked | Proposed disposition |
 |---|---|---|---|---|---|
-| R1 | SIM-A | lesson 06, Check yourself, answer 2 | The answer says the retried request the question asks about carries `requestState`. In a fresh `tour-2026` trace the server's `input_required` result for that tool call (seq 58) has no `requestState`, so the retry (seq 59) has none either; only the multi-step elicitation (seq 70 to 73) carries one. The answer key is wrong. | yes: seq 58, 59, 70, 71 read | Owner decision: correct answer 2 (`inputResponses`, a fresh id and the envelope; `requestState` only when the result carried one, as in the multi-step elicitation), a wording correction to the closed phase 6 record under a new register row, G4 before merge. |
-| R2 | SIM-A | pack, phase 6 J3, Evidence | Points to "Lesson 06's tasks section and its Accepted limits"; lesson 06 has no tasks section (the tasks run is in *Read the trace*) and no Accepted limits (they are in `specs/phases/06-era-2026/validation.md`). | yes: lesson 06 headings | Fix the pack's Evidence cell before the sitting (the pack is not a closed record). |
+| R1 | SIM-A | lesson 06, Check yourself, answer 2 | The answer says the retried request the question asks about carries `requestState`. In a fresh `tour-2026` trace the server's `input_required` result for that tool call (seq 58) has no `requestState`, so the retry (seq 59) has none either; only the multi-step elicitation (seq 70 to 73) carries one. The answer key is wrong. | yes: seq 58, 59, 70, 71 read | Fixed (owner: "go ahead", 2026-12-18) on `phase-08-rehearsal-fixes`: answer 2 corrected; register row 2026-12-18 in `specs/mission.md`. |
+| R2 | SIM-A | pack, phase 6 J3, Evidence | Points to "Lesson 06's tasks section and its Accepted limits"; lesson 06 has no tasks section (the tasks run is in *Read the trace*) and no Accepted limits (they are in `specs/phases/06-era-2026/validation.md`). | yes: lesson 06 headings | Fixed (owner: "go ahead", 2026-12-18) on `phase-08-rehearsal-fixes`: lesson 06 now says what the tasks run does not show (SIM-A's J3 point: the pass condition asks the lesson to say it), and the J3 Evidence points to that paragraph and phase 6's Accepted limits; same register row. |
 | R3 | SIM-A, SIM-B | lessons 01, 03, 06 | An experiment's expected output or its `<details>` answers sit right under the question, so a reader sees them before predicting (lesson 01 experiment 1, the lesson 03 matrix, lesson 06 experiments 2 and 4). | partly (lesson 06) | Nit; accept as a limit or move answers below the experiments. |
 | R4 | SIM-A | pack, order of parts | Doing part 1 first gives lesson answers away (A50 names lesson 07's `202`). | yes | Pack wording: suggest decisions after the lessons, or warn. |
 | R5 | SIM-A | pack, suggested split | The split table numbers its parts 1 to 4, which clashes with the section numbers 1 to 6. | yes | Nit: name the parts by section. |
@@ -90,7 +90,7 @@ marked otherwise.
 
 - Read this after your own sitting if you want your answers uninfluenced; sections 1 and 4 give nothing of
   part 4 away, section 2 gives the stand-ins' rubric scores.
-- Decide R1 (correct lesson 06's answer key) and whether R2, R4, R5 and R7 should be fixed in the pack
-  before you sit; the rest are nits.
+- R1 and R2 are fixed (2026-12-18, register row of that date). Whether R4, R5 and R7 should be fixed in
+  the pack before you sit is yours; the rest are nits.
 - Pack part 4's 4.1 to 4.3 answers and verdicts of both stand-ins are added here after you have answered
   part 4.

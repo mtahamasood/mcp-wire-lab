@@ -108,7 +108,7 @@ teaches.
 | --- | --- | --- | --- | --- | --- |
 | J1 | Can you say what each 2025 message became in the new era (discovery, per-request envelope, input requests in results, subscriptions, tasks)? | `docs/walkthrough/06-era-2026.md`, a fresh `scripts/record.sh --client tour-2026` trace, the era diff | Read the walkthrough, then explain each change from the trace alone | Your account matches the walkthrough and the cited spec text | |
 | J2 | Does the source tour's era choice make clear what pins a connection's era? | The era choice in the source tour (`docs/walkthrough/06-era-2026.md`, `## source-tour`) and lesson 06's *Read the source*, with the cited source lines | Read it, then open the cited lines | The lines say what the text claims; you can state the rule in your own words | |
-| J3 | Does the tasks run (reduced) teach tasks as an extension without overclaiming? | Lesson 06's tasks section and its Accepted limits | Read both | The lesson says what is not shown; you can say what a task is and how it is polled | |
+| J3 | Does the tasks run (reduced) teach tasks as an extension without overclaiming? | Lesson 06's tasks run (in *Read the trace*, from "Last, the tasks run", with the paragraph "What this run and its check do not show") and phase 6's Accepted limits (`specs/phases/06-era-2026/validation.md`) | Read both | The lesson says what is not shown; you can say what a task is and how it is polled | |
 | J4 | Does the SDK side of the era (`docs/walkthrough/06-sdk-2026.md`) explain the differences from the raw client honestly? | That walkthrough, a fresh SDK 2026 trace | Compare with the raw 2026 trace | Each difference is explained and the SDK gap it names is real | |
 
 ### Phase 7 (lesson 07, Streamable HTTP)
