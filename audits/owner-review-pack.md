@@ -1,6 +1,6 @@
 # Phase 8 owner review pack
 
-Reviewed before the sitting (D17: `audits/final-pass-pack-review.md`, findings fixed). One sitting of about 3 to 4 hours, split by lesson as you like.
+Reviewed before the sitting (D17: `audits/final-pass-pack-review.md`, findings fixed). Rehearsed by two agent stand-ins on 2026-12-18 (A54, `audits/owner-sitting-rehearsal.md`); it answers nothing here. One sitting of about 3 to 4 hours, split by lesson as you like.
 You write every answer, mark and score by hand. The agent never edits your words: it adds one
 line under an answer in the places marked `Agent verdict:`, after you have answered.
 
@@ -58,6 +58,7 @@ A row, so it has no place to accept here. A45 and A46 below were among the rows 
 | A51 | Cancel-step race (P8-FL-5): the cancelled `trigger-long-running-operation` call becomes `duration` 4, `steps` 2 in the raw tour (the 2026 tour inherits it) and both SDK tours, so the cancel has 2 s before the tool ends; frame counts (41, 74, 77) and walkthrough frame numbers unchanged, stdio tours about 3 s longer, the HTTP tours 1.3 to 2.7 s; no tour accepts a late reply. Medium confidence; changes what the tours teach about timing (a 4 s call). Flagged for this sitting. | | |
 | A52 | Heavy runs on the shared machine (P8-OPS-1 to P8-OPS-4): `tools/heavy.py`, a stdlib queue with priorities and a status view in front of one `flock` per clone (shared by every worktree); `scripts/gate.sh` runs G1-G3 unlocked, then re-locks itself and cleans up the `runs/` entries it made; `tools/mutate.py` (part B) makes its setup checks first, then re-runs itself under `heavy.py`, with `--check` for the checks alone. Departs from phase 8 D8's wording: a mutant whose text is missing or ambiguous refuses the whole run with exit 2 before anything is queued, not one error row and exit 1. High confidence; development tooling only. | | |
 | A53 | Mutation re-runs past RP6's cap (one run per mutants file plus one re-run after its survivors): phase 8 and phase 7 each re-ran the ids a review finding or a load-affected verdict touched (one verdict changed, `p8-httpwire-receivers-not-discarded` killed to equivalent), all under the shared lock; the work did not stop at the cap because an unverified finding is a claim the report cannot make (RP3). Medium confidence. Overrule means dropping the re-run rows from the two mutation reports and keeping first-run verdicts. | | |
+| A54 | Owner-sitting rehearsal: two agent stand-ins (Opus high, Sonnet medium) filled copies of this pack in scratch clones; evaluated in `audits/owner-sitting-rehearsal.md`; it answers nothing here, and their part 4 answers stay out of the repo until you have answered part 4. | | |
 
 Overall comment on part 1:
 
