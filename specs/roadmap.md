@@ -64,3 +64,34 @@ from the phase that introduces it.
 - An HTML trace viewer.
 - Resumability over Streamable HTTP (`Last-Event-ID`) as its own study.
 - The raw client against a second, independent server implementation.
+
+## Upstream watch — when to update for MCP changes
+
+The project pins its sources (P1, P7): `vendor/spec`, `vendor/servers` and the SDK client's
+lockfile. A new protocol revision, or a server or SDK release that changes the wire, is taken in
+by a phase of its own, done the usual way (spec first, pins, tests first, citations re-anchored,
+gate, review, learner walk), never by moving a pin alone. The check of 2026-12-18
+(`audits/upstream-check-2026-12-18.md`, register row of that date) found no revision after
+2026-07-28 and recommends one phase for the next revision together with the server and SDK
+re-pin, so the citation re-anchors are paid once. To do, by date:
+
+- [ ] **After 2027-01-15 (soft freeze of 2027-03-30).** Repeat the check: the spec repo's tags and
+  releases, the release page's list of included SEPs (https://voting.modelcontextprotocol.io/p/releases),
+  `npm view @modelcontextprotocol/client version`, the everything server's releases, and the
+  citation-break measurement in the check's appendix. Record it as a new
+  `audits/upstream-check-<date>.md` and decide whether 2027-03-30 needs a phase.
+- [ ] **About mid-February 2027 (Tier 1 SDK betas).** If 2027-03-30 changes the wire, write the
+  phase 9 spec: the new revision as an era delta with its own lesson, and the `vendor/spec`,
+  `vendor/servers` and `clients/sdk` re-pin in the same phase. Build against the betas only in a
+  branch; pin released tags.
+- [ ] **2027-03-30 (release).** Pin the released `2027-03-30` tag, not the RC; build and close the
+  phase.
+- [ ] **Any time: a security advisory on the pinned everything server.** Weigh re-pinning early.
+  Open now: GHSA-38j4-j742-j7r3 (low, SSRF guard in `gzip-file-as-resource`, fixed upstream after the
+  pin, published 2026-11-18; the lab runs the server locally only).
+- [ ] **Any time: these proposals reach Final.** SEP-3570 (tasks into the core protocol: lesson 06's
+  hand-written SEP-2663 schema), SEP-3609 and SEP-3602 (Streamable HTTP host validation and HTTPS:
+  lesson 07), SEP-2598 (pluggable transports), SEP-2792 (per-request language preference).
+- [ ] **From 2027-07-28.** The 2026-07-28 deprecations (sampling, roots, logging) may be removed
+  after 12 months (SEP-2596), at the earliest in the 2027-09-28 revision; lessons 03 and 06 teach
+  them, so check that revision's changelog first.
