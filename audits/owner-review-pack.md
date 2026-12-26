@@ -21,7 +21,7 @@ initials and date. A comment is welcome on any row; a fail or an overrule needs 
 Source: `audits/autonomous-decisions.md`. A1 to A22 are settled (A2 to A22 approved, A1 needs no review; owner review section
 of that file). Overrule means: say what you want instead; the agent writes the register row.
 All rows below are on `main`; each one-liner is read from its row in that file, where the reason,
-confidence, risk and way back are in full. The records sweep of 2026-12-11 (register row, phase 8
+confidence, risk and way back are in full (A34 to A39 give only the decision and what prompted it; each followed your direct instruction or approval). The records sweep of 2026-12-11 (register row, phase 8
 D14) names every closed record corrected in place during the phase; it is a register row, not an
 A row, so it has no place to accept here. A45 and A46 below were among the rows it corrected.
 
@@ -59,7 +59,7 @@ A row, so it has no place to accept here. A45 and A46 below were among the rows 
 | A52 | Heavy runs on the shared machine (P8-OPS-1 to P8-OPS-4): `tools/heavy.py`, a stdlib queue with priorities and a status view in front of one `flock` per clone (shared by every worktree); `scripts/gate.sh` runs G1-G3 unlocked, then re-locks itself and cleans up the `runs/` entries it made; `tools/mutate.py` (part B) makes its setup checks first, then re-runs itself under `heavy.py`, with `--check` for the checks alone. Departs from phase 8 D8's wording: a mutant whose text is missing or ambiguous refuses the whole run with exit 2 before anything is queued, not one error row and exit 1. High confidence; development tooling only. | | |
 | A53 | Mutation re-runs past RP6's cap (one run per mutants file plus one re-run after its survivors): phase 8 and phase 7 each re-ran the ids a review finding or a load-affected verdict touched (one verdict changed, `p8-httpwire-receivers-not-discarded` killed to equivalent), all under the shared lock; the work did not stop at the cap because an unverified finding is a claim the report cannot make (RP3). Medium confidence. Overrule means dropping the re-run rows from the two mutation reports and keeping first-run verdicts. | | |
 | A54 | Owner-sitting rehearsal: two agent stand-ins (Opus high, Sonnet medium) filled copies of this pack in scratch clones; evaluated in `audits/owner-sitting-rehearsal.md`; it answers nothing here, and their part 4 answers stay out of the repo until you have answered part 4. | | |
-| A57 | Stand-in decisions (two agents answering for the owner, not the owner): leak accepted with corrected cause; lesson checker fixed; era wording corrected; A23 to A54 and the part 5 limits accepted provisionally (you may overrule any); phase 8 stays open, no `lesson-08`, no `v1.0.0`. Reports: `audits/stand-in-answers-2026-12-27-opus.md`, `-sonnet.md`. | | |
+| A57 | Stand-in decisions (two agents answering for the owner, not the owner): leak accepted with corrected cause; lesson checker fixed; era wording corrected; A23 to A54 and the part 5 limits accepted provisionally (A53's verdicts only: passing the cap was a breach and not a precedent) (you may overrule any); phase 8 stays open, no `lesson-08`, no `v1.0.0`. Reports: `audits/stand-in-answers-2026-12-27-opus.md`, `-sonnet.md`. | | |
 
 Overall comment on part 1:
 
