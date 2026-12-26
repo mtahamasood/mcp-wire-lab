@@ -22,7 +22,7 @@ results of those runs.
 | --- | --- | --- | --- | --- | --- | --- |
 | 5 | `audits/mutants/phase-05.json` | 31 | 31 | 0 | 0 | 2026-11-14 |
 | 6 | `audits/mutants/phase-06.json` | 68 | 65 | 3 | 0 | 2026-11-14 |
-| 7 | `audits/mutants/phase-07.json` | 211 | 198 | 13 | 0 | 2026-12-03, 2026-12-11 |
+| 7 | `audits/mutants/phase-07.json` | 211 | 198 | 13 | 0 | 2026-12-03, 2026-12-11; the 2 re-anchored ids 2026-12-27 |
 | 8 | `audits/mutants/phase-08.json` | 253 | 227 | 26 | 0 | 2026-12-03; re-runs of the changed ids 2026-12-11; the 27 `p8-cancel-*` ids 2026-12-11; the 21 heavy-run lock ids (`p8-heavy-*`, `p8-gate-*`, two `p8-mutate-*`) 2026-12-11 |
 
 The first run of phase 5 gave 27 killed and 4 survivors; of phase 6, 53 killed and 15 survivors.
@@ -244,6 +244,16 @@ no answer it gives; the unit tests of `tests.test_client_http`, `tests.test_prov
 `tests.test_lessons` pass on the merged tree (130 tests). The `killed by` column of the 31 is from
 this batch; the others' is from the earlier batches. Where the column *killed by* names tests, the failing tests are
 listed, the new ones marked `(new)` (the two named first, then the count of the others).
+
+Re-anchored on 2026-12-27: after `d48ba3b` (2026-12-11, C227: a reader that cannot start closes
+and unregisters its connection) changed `client/http_wire.py`, `tools/mutate.py --check` failed on
+two mutants. The text of `p7-wire-by-request-kept` then matched twice (the new start-failure branch
+of `_write` repeats it), so it now begins with the preceding line of `_receive`'s `finally`; the text
+of `p7-wire-receive-inline` matched nowhere, so it is now the current reader-start block of `_write`.
+Each makes the same change as before. Both were run again with `--only`: `p7-wire-by-request-kept`
+equivalent (its signed reason unchanged), `p7-wire-receive-inline` killed by
+`HttpWireTest::test_reply_to_server_request_while_its_stream_is_open`. No verdict changed. This run
+is beyond the runs RP6 allows for the file, and A53 does not cover it.
 
 | id | row | target | change | verdict | killed by |
 | --- | --- | --- | --- | --- | --- |
