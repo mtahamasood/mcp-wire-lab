@@ -28,8 +28,9 @@ written without this recon; where it disagrees, this section wins.
   the connection's era (SDK `classifyOpeningMessage`, `@modelcontextprotocol/server`
   `dist/stdio.mjs:235`): a `server/discover` claiming `2026-07-28` only probes (an `initialize`
   without an envelope after it still gets the 2025 era); the first other message pins: an
-  `initialize` without a valid envelope, or any message with no version claim (no
-  `io.modelcontextprotocol/protocolVersion` in `params._meta`), a notification or a bare
+  `initialize` without a complete envelope claiming `2026-07-28` or later, or any message with
+  no version claim (no `io.modelcontextprotocol/protocolVersion` in `params._meta`), a
+  notification or a bare
   `server/discover` included, after a probe too → 2025 era; a request (or, with no probe before
   it, a notification) whose envelope is complete and claims `2026-07-28` → 2026-07-28; any other
   message with a malformed envelope (`-32602`) or claiming another version (`-32022`) is refused
