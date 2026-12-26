@@ -261,8 +261,8 @@ Not decisions to accept or overrule, but things the project leaves as they are. 
 `agree` or `object` and a comment if you object. Full texts: Accepted limits in
 `specs/phases/08-final-pass/validation.md` and `audits/final-pass-review.md`.
 
-The table lists every limit of behaviour or tooling that phase 8 leaves as it is, and the two open
-items. The limits of method in *Accepted limits* (the CI artifact kept 7 days, hand-written
+The table lists every limit of behaviour or tooling that phase 8 leaves as it is, and the two items
+that were open, ruled provisionally on 2026-12-27 (A57). The limits of method in *Accepted limits* (the CI artifact kept 7 days, hand-written
 mutants, phases 3 and 4 reviewed on claim code only, learner-walk agents standing in for
 newcomers, the combined check giving evidence across the whole path, phase 8's rows guarded by
 G12 from its close) restate the plan's own terms and are not repeated here.
@@ -278,8 +278,8 @@ G12 from its close) restate the plan's own terms and are not repeated here.
 | P8-OPS-1 to P8-OPS-4 | Fixed by A52 (the lock, its queue and priorities, G1-G3 before queuing and the `runs/` cleanup, the status view); listed so you can see what A52 answers. | | |
 | P8-OPS-5 | A process a command leaves running with the lock's descriptor (a shell `&` job) keeps the lock after the command ends, as with `flock(1)`; `heavy.py status` now says so. | | |
 | P8-OPS-6 | A signal to `heavy.py` in the few microseconds after its command starts stops `heavy.py` without reaching the command. | | |
-| `tap --http` leak | Under `tap --http` the real server gets nothing on stdin, so a tap killed with SIGKILL leaves it running. Fixing it changes `tap/http.py`, which the phase 7 mutation run covers, so it needs your decision and a re-run of `audits/mutants/phase-07.json`. | | |
-| Phase 6 Era choice nit | Optional (found by the session-5 Stage E docs review, R-nit; recorded in `audits/final-pass-review.md` section 3 and in *Accepted limits*): the *Era choice* bullet in phase 6's requirements (its recon section) lists what the first message pins, but does not mention a request with no envelope that is not `initialize`; the server classifies that as legacy, so it pins the 2025 era too. An omission, not a contradiction. Say whether the bullet should name it (a wording correction to a closed record, under a new register row). | | |
+| `tap --http` leak | A tap killed with SIGKILL leaves the server running: it is in its own process group and, in this mode, watches neither its stdin nor its parent. It holds no TCP port; SIGINT ends it (README, *Troubleshooting*). Accepted as a limit under A57, provisionally. | | |
+| Phase 6 Era choice nit | Done under the stand-in decision (A57, register row 2026-12-27): the *Era choice* and *Envelope* bullets and walkthrough 06 now say that any message with no version claim pins the 2025 era. Listed so you can see it, and object if you want it otherwise. | | |
 
 ## 6. Close
 

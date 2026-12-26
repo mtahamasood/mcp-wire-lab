@@ -391,15 +391,10 @@ Stage E closed on `e0e018b` (the merge of `phase-08-d17-fixes`), run 48734636042
   and a daemon a command starts on demand (gpg-agent, ssh-agent) carries the run's tag and is
   killed with the command, even if another session of the user then uses it; no phase 8 command
   starts one (C173).
-- Open, owner decision (Stage F): under `tap --http` the real server gets nothing on its stdin
-  (`tap/http.py`, `stdin=subprocess.DEVNULL`), so a tap killed with SIGKILL leaves it running.
-  Fixing it changes `tap/http.py`, which the phase 7 mutation run covers, so it needs a re-run of
-  `audits/mutants/phase-07.json` (`audits/final-pass-review.md` section 3, open item).
-- Open, optional (owner's choice): phase 6's requirements, *Era choice* bullet, does not name a
-  request with no envelope that is not `initialize`, which the server classifies as legacy and
-  which so pins the 2025 era. An omission, not a contradiction; the session-5 Stage E docs
-  review (R-nit) found it and `audits/final-pass-review.md` section 3 records it. Naming it is a
-  wording correction to a closed record, under a new register row.
+- Under `tap --http` a tap killed with SIGKILL leaves the server running: it is in its own
+  process group and, in this mode, watches neither its stdin nor its parent. It holds no TCP
+  port; SIGINT ends it (README, *Troubleshooting*). Accepted provisionally (A57, the owner may
+  overrule; register row 2026-12-27, which corrects the cause stated here before).
 - A CR that ends a piece of an event stream is held until the next byte, so an event completed by
   a lone CR at a piece end is recorded after that piece is forwarded (phase 7 D1 order; the
   pinned server writes LF only; P8-R7-9).

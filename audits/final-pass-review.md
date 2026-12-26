@@ -1277,7 +1277,15 @@ mutation agents ran; "busy" adds four `while :; do :; done` processes (D4's `str
 
 Open item (found with P8-FL-5, not changed): under `tap --http` the real server (`node ... streamableHttp`) gets nothing on stdin either (`tap/http.py`, `stdin=subprocess.DEVNULL`), so a tap that is killed (SIGKILL) leaves it running. Fixing it is a change in `tap/http.py`, product code that the phase 7 mutation run covers (`audits/mutants/phase-07.json`), so it is left for the owner's decision and a re-run of that file. The stdio fakes and the real server on stdio end when their stdin closes. `tools/mutate.py` kills everything under its tag since P8-MU-1 (branch `phase-08-mutants-08`), which covers a mutation run's leaks but not a test run killed by hand.
 
+Correction 2026-12-27 (register row 2026-12-27) to the open item above: the missing stdin is not
+the cause. In `streamableHttp` mode the server watches neither its stdin nor its parent, so a
+stdin pipe would not end it. It holds no TCP port and SIGINT ends it. Kept as an accepted limit
+(A57, provisional).
+
 Open item (optional, found in session 5, not changed): the *Era choice* bullet in phase 6's requirements (its recon section) lists what the first other message pins but does not mention a request with no envelope that is not `initialize`, which `classifyOpeningMessage` classifies as legacy, so it pins the 2025 era too. An omission, not a contradiction. Source: the session-5 Stage E docs review (R-nit, "Optional nit"; a review of `phase-08-stage-e-docs`, whose text is not committed). Left for the owner's choice: a wording correction to a closed record, under a new register row (owner pack part 5).
+
+Done 2026-12-27 (A57, register row 2026-12-27): the bullet, its *Envelope* neighbour and
+walkthrough 06 now name the case.
 
 ## 4. Findings of the phase 8 mutation run
 

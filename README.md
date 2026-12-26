@@ -132,6 +132,9 @@ prints the same text on stderr and exits non-zero.
 - A lesson's output differs from its `expect` block: you are probably on a different commit than the
   submodule pins, or edited a tracked file; `git status` shows it. Undo your edit with `git checkout <file>`.
 - `scripts/gate.sh` says `uvx: command not found`: install [`uv`](https://docs.astral.sh/uv/). Only the gate needs it.
+- If an HTTP recording's tap was killed outright (`kill -9`, out of memory), its server keeps
+  running, with no network port. Find it with `pgrep -af 'index.js streamableHttp'` and end it with
+  `kill -INT <pid>`.
 - To start over, delete `runs/`; it holds nothing else.
 
 ## Status
