@@ -56,7 +56,8 @@ restored byte for byte, red baseline). Exit 2 stops the run.
 The table is printed only when the run completes. As each mutant finishes, its table row is also
 written to stderr, flushed, as `mutate: row: | id | target | result | seconds | note |`, so a run
 that is stopped or killed (SIGKILL too) keeps the verdicts it reached: send stderr to a file
-(`2> FILE`; `grep '^mutate: row: ' FILE`).
+(`2> FILE`; `grep '^mutate: row: ' FILE`). A mutant whose file was not restored stops the run and
+has no row.
 """
 
 from __future__ import annotations

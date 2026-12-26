@@ -372,7 +372,12 @@ class MutateTest(unittest.TestCase):
         spec.write_text(json.dumps({"mutants": mutants}))
         argv = [sys.executable, str(MUTATE), "--root", str(self.proj), "--timeout", "10", str(spec)]
         with subprocess.Popen(
-            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            argv,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=self.tool_env(),
         ) as tool:
             tool.wait(timeout=60)  # stdin stays open until here: only a closed stdin ends it
             assert tool.stdout is not None and tool.stderr is not None
