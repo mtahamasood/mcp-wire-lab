@@ -26,10 +26,16 @@ written without this recon; where it disagrees, this section wins.
 - **Era choice.** The server's stdio entry hands its factory to the SDK's `serveStdio`
   (`vendor/servers/src/everything/transports/stdio.ts:49`); the client's opening messages pin
   the connection's era (SDK `classifyOpeningMessage`, `@modelcontextprotocol/server`
-  `dist/stdio.mjs:235`): a `server/discover` only probes (an `initialize` without an envelope
-  after it still gets the 2025 era); the first other message pins: `initialize` without an
-  envelope → 2025 era; a request whose envelope claims `2026-07-28` → 2026-07-28; one claiming
-  another version is refused `-32022` and pins nothing. (Corrected 2026-11-25, register row
+  `dist/stdio.mjs:235`): a `server/discover` claiming `2026-07-28` only probes (an `initialize`
+  without an envelope after it still gets the 2025 era); the first other message pins: an
+  `initialize` without a valid envelope, or any message with no version claim (no
+  `io.modelcontextprotocol/protocolVersion` in `params._meta`), a notification or a bare
+  `server/discover` included, after a probe too → 2025 era; a request (or, with no probe before
+  it, a notification) whose envelope is complete and claims `2026-07-28` → 2026-07-28; any other
+  message with a malformed envelope (`-32602`) or claiming another version (`-32022`) is refused
+  (a notification is dropped) and pins nothing. (Corrected 2026-12-27, register row 2026-12-27,
+  era wording: a message with no claim, of any kind, pins the 2025 era; `-32602` for a missing
+  `_meta` needs a 2026 pin. Corrected 2026-11-25, register row
   2026-11-14, phase 8 final pass, D14; measured: discover 2026-07-28, then `initialize` without
   an envelope, gives `protocolVersion` 2025-11-25, exit 0; see *Envelope*.) There is no
   `initialize` and no `notifications/initialized`. Opening with `tools/call` plus an envelope
@@ -38,14 +44,16 @@ written without this recon; where it disagrees, this section wins.
   `capabilities` (tools, prompts, resources with `subscribe` and `listChanged`, `logging`,
   `completions`, `extensions: {"io.modelcontextprotocol/tasks": {}}`), `instructions`,
   `ttlMs` 300000, `cacheScope` `public`, and `_meta["io.modelcontextprotocol/serverInfo"]`.
-  A discover claiming version `2099-01-01` gets `-32022` with `data.supported` unless a
-  non-discover request has already pinned the era (see *Envelope*).
-- **Envelope.** A request without `_meta` gets `-32602`; without `clientCapabilities`,
-  `-32602`. Every result carries `resultType`; the list results and `resources/read` add
-  `ttlMs`/`cacheScope`. The tool list is the same 22 tools whatever the declared
-  capabilities (the capability-gated and task tools are listed up front; the `toggle-*` tools
-  are absent). Looser than the spec: a `server/discover` only probes; the first other request
-  claiming `2026-07-28` pins the era, and a request refused with `-32022` changes nothing. Until
+  A discover claiming version `2099-01-01` gets `-32022` with `data.supported` unless the era is
+  already pinned (see *Envelope*).
+- **Envelope.** Once `2026-07-28` is pinned, a request without `_meta` gets `-32602`
+  (`initialize`: `-32022`, below; before the pin it pins the 2025 era, see *Era choice*); one
+  claiming the version without `clientCapabilities` gets `-32602` either way. Every result
+  carries `resultType`; the list results and `resources/read` add `ttlMs`/`cacheScope`. The tool
+  list is the same 22 tools whatever the declared capabilities (the capability-gated and task
+  tools are listed up front; the `toggle-*` tools are absent). Looser than the spec: a
+  `server/discover` claiming it only probes; the first other request claiming `2026-07-28` pins
+  the era, and a request refused with `-32022` changes nothing. Until
   then every message's version is checked; after it only `subscriptions/listen` is, and an
   `initialize` without an envelope is refused `-32022` whatever version it names
   (`vendor/servers/node_modules/@modelcontextprotocol/server/dist/stdio.mjs`, `processMessage`,
