@@ -253,7 +253,8 @@ of `p7-wire-receive-inline` matched nowhere, so it is now the current reader-sta
 Each makes the same change as before. Both were run again with `--only`: `p7-wire-by-request-kept`
 equivalent (its signed reason unchanged), `p7-wire-receive-inline` killed by
 `HttpWireTest::test_reply_to_server_request_while_its_stream_is_open`. No verdict changed. This run
-is beyond the runs RP6 allows for the file, and A53 does not cover it.
+is beyond the runs RP6 allows for the file, and A53 does not cover it (A58; register row 2026-12-27,
+runs after Stage E closed). The other 104 `client/http_wire.py` verdicts were not run again after C227.
 
 | id | row | target | change | verdict | killed by |
 | --- | --- | --- | --- | --- | --- |
