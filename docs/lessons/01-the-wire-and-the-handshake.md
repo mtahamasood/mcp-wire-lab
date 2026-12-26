@@ -114,6 +114,8 @@ here, so it is not cited; the walkthrough says where it stops citing the server.
 Each experiment is a fixture in `tests/fixtures/`. Predict, record, read. The outcomes below were
 **measured against the pinned server** when this lesson was written; they are what the server did,
 not what the spec promises, and the commands here fail if a future pin changes them.
+The block under each command and the *Measured* paragraph after it give the outcome away, so write
+your prediction down before you read past the command.
 
 **1. Offer a different `protocolVersion`.** `exp-old-version.ndjson` offers `2024-11-05` (a
 version the server supports); `exp-bogus-version.ndjson` offers `1999-01-01` (one nobody
