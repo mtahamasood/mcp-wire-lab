@@ -133,8 +133,9 @@ prints the same text on stderr and exits non-zero.
   submodule pins, or edited a tracked file; `git status` shows it. Undo your edit with `git checkout <file>`.
 - `scripts/gate.sh` says `uvx: command not found`: install [`uv`](https://docs.astral.sh/uv/). Only the gate needs it.
 - If an HTTP recording's tap was killed outright (`kill -9`, out of memory), its server keeps
-  running, with no network port. Find it with `pgrep -af 'index.js streamableHttp'` and end it with
-  `kill -INT <pid>`.
+  running, with no network port. With no other recording running, find it with
+  `pgrep -af 'index.js streamableHttp'` and end it with `kill -INT <pid>`. A small temporary folder
+  stays behind; it is harmless.
 - To start over, delete `runs/`; it holds nothing else.
 
 ## Status

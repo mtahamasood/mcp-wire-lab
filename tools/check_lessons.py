@@ -120,9 +120,9 @@ def run_block(script: str, root: Path) -> tuple[int | None, str]:
     session when the block ends, however it ends: its process group, and (Linux) any in a group
     of its own, such as the server under `tap --http`. A block that starts a tap or a server with
     `&` and fails (or times out) before its `kill` leaves nothing running, unless that process
-    started a session of its own; a background child holding the block's output open cannot keep
-    the check waiting. Returns the exit code (None for a timeout) and what the block printed,
-    stdout then stderr."""
+    started a session of its own (off Linux, a group of its own); a background child holding the
+    block's output open cannot keep the check waiting. Returns the exit code (None for a
+    timeout) and what the block printed, stdout then stderr."""
     with _capture() as out, _capture() as err:
         proc = subprocess.Popen(
             ["bash", "-eo", "pipefail", "-c", script],
