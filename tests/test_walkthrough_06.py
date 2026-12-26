@@ -33,6 +33,12 @@ class EraDocTest(unittest.TestCase):
         self.assertIn("-32601", requests[0])
         self.assertNotIn("notifications/roots/list_changed", requests[0])
 
+    def test_the_sdk_walkthrough_does_not_say_the_probe_pins(self) -> None:
+        # a `server/discover` only probes; the next request pins the connection
+        text = " ".join(DOC.with_name("06-sdk-2026.md").read_text(encoding="utf-8").split())
+        self.assertNotIn("envelope is what pins", text)
+        self.assertIn("A discover only probes", text)
+
 
 if __name__ == "__main__":
     unittest.main()
