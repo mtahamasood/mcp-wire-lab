@@ -42,8 +42,9 @@ first. JSON objects are unordered, so the receiver cannot tell the difference
 (`spec:docs/specification/2025-11-25/basic/index.mdx:37` "jsonrpc: \"2.0\""). The server's frames
 come in the SDK's order whichever client is talking, because the server is built on the same SDK
 generation (`servers:src/everything/package.json:41` "@modelcontextprotocol/server"), so none of
-them is a bytes-only pair. The client's replies to the server's requests are: the two clients
-send the same content in a different order.
+them is a bytes-only pair. Seven of the client's eight replies to the server's requests are: the
+two clients send the same content in a different order. The eighth, the sampling reply, differs in
+its text too, so it is one of the 5 that differ (its note is below).
 `tap.diff` counts these pairs and does not list them.
 
 ## What the SDK does that never reaches the wire

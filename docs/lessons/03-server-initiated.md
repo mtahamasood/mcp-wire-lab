@@ -253,10 +253,11 @@ The *Predict* answers:
    progress and cancellations are not held up behind it. That is what the worker thread buys.
 
    Deadlock is a separate point. A handler that sent its own request and waited for the reply
-   would need the reader free to deliver it. This client has no such handler, so there is no
-   deadlock in this client even without the worker: the reply is built and written locally, and
-   nothing in the answer path waits for the reader (the tour passes even if the reply is sent on
-   the reader thread).
+   would need the reader free to deliver it. None of this client's answers to a server request
+   does that, so there is no deadlock in this client even without the worker: the reply is built
+   and written locally, and nothing in the answer path waits for the reader (the tour passes even
+   if the reply is sent on the reader thread). The re-request after a list change does send and
+   wait, which is why it has a second thread of its own (`Handlers._react`).
 4. An error response under the server's own id: `-32601` for an undeclared capability (see 4 above).
 
 </details>
