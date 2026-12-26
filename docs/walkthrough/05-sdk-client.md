@@ -32,17 +32,19 @@ differ. Nothing is in one trace only. The notes below explain the rest.
 
 ## Bytes only: member order
 
-The 14 and 24 pairs that are equal as JSON but not as bytes differ in the order of their
-members. The SDK builds each outgoing request as the request object first and then the version
-and id: `method` and `params`, then `jsonrpc`, then `id`
+The 14 and 24 pairs that are equal as JSON but not as bytes are all client-to-server frames;
+they differ in the order of their members. The SDK builds each outgoing request as the request
+object first and then the version and id: `method` and `params`, then `jsonrpc`, then `id`
 (`sdk:client/dist/src-WCy6ifGf.mjs:6173` "...request,"
 `sdk:client/dist/src-WCy6ifGf.mjs:6174` "jsonrpc: \"2.0\","
 `sdk:client/dist/src-WCy6ifGf.mjs:6175` "id: messageId"). The raw client writes `jsonrpc` and `id`
 first. JSON objects are unordered, so the receiver cannot tell the difference
 (`spec:docs/specification/2025-11-25/basic/index.mdx:37` "jsonrpc: \"2.0\""). The server's frames
-come back in the SDK's order for every client, because the server is built on the same SDK
-generation (`servers:src/everything/package.json:41` "@modelcontextprotocol/server"); that is why
-even a response the SDK client did not change shows as bytes-only against the raw client's trace.
+come in the SDK's order whichever client is talking, because the server is built on the same SDK
+generation (`servers:src/everything/package.json:41` "@modelcontextprotocol/server"), so none of
+them is a bytes-only pair. Seven of the client's eight replies to the server's requests are: the
+two clients send the same content in a different order. The eighth, the sampling reply, differs in
+its text too, so it is one of the 5 that differ (its note is below).
 `tap.diff` counts these pairs and does not list them.
 
 ## What the SDK does that never reaches the wire

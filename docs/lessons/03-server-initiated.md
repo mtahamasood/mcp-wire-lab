@@ -59,9 +59,7 @@ python3 -m client server-tour -- node vendor/servers/src/everything/dist/index.j
 It exits 0 only if every step saw the server traffic it expects. Next, what each capability adds.
 `matrix` runs one short session per capability set and prints a table (it is never committed). The
 columns are the capabilities the client declared, the tools the server listed for that set, and the
-server-initiated methods seen. Compare the `none` row (no extra tools, which is lesson 02's
-situation) with `all` (five extra tools, and the server also asks `roots/list` and sends log
-messages):
+server-initiated methods seen:
 
 <!-- run -->
 ```console
@@ -72,6 +70,9 @@ $ python3 -m client matrix -- node vendor/servers/src/everything/dist/index.js s
 ```text
 sampling | trigger-sampling-request | notifications/tools/list_changed
 ```
+
+Compare the `none` row (no extra tools, which is lesson 02's situation) with `all` (five extra
+tools, and the server also asks `roots/list` and sends log messages).
 
 ## Read the trace
 
@@ -249,10 +250,14 @@ The *Predict* answers:
    and the client's answer to that. A request is told from a response by shape, and the two ids
    0 belong to two different counters.
 3. A slow handler (a model, a person) does not stall the reader, so the client's own replies,
-   progress and cancellations are not held up behind it, and a handler that sends its own request
-   and waits for the reply could not deadlock. There is no deadlock in this client even without the
-   worker: the reply is built and written locally, so nothing in the answer path waits for the
-   reader (the tour passes even if the reply is sent on the reader thread).
+   progress and cancellations are not held up behind it. That is what the worker thread buys.
+
+   Deadlock is a separate point. A handler that sent its own request and waited for the reply
+   would need the reader free to deliver it. None of this client's answers to a server request
+   does that, so there is no deadlock in this client even without the worker: the reply is built
+   and written locally, and nothing in the answer path waits for the reader (the tour passes even
+   if the reply is sent on the reader thread). The re-request after a list change does send and
+   wait, which is why it has a second thread of its own (`Handlers._react`).
 4. An error response under the server's own id: `-32601` for an undeclared capability (see 4 above).
 
 </details>
