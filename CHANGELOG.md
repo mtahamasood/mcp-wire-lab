@@ -22,7 +22,7 @@ the close remain.
 ### Changed
 
 - CI keeps a failed run's traces and stderr files for 7 days and prints a failed recording's
-  `stderr.txt`; the gate is split so the end-to-end tests run on their own.
+  `stderr.txt`; the gate runs each end-to-end test once.
 - Lessons, walkthroughs and the README polished: *Predict* answers, a clearer lesson 06, fixes
   from the learner walks and the rehearsal, a feedback issue template.
 - Walkthrough 06 says that any message with no version claim pins the 2025 era.
