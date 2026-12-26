@@ -4,14 +4,15 @@ Reviewed before the sitting (D17: `audits/final-pass-pack-review.md`, findings f
 You write every answer, mark and score by hand. The agent never edits your words: it adds one
 line under an answer in the places marked `Agent verdict:`, after you have answered.
 
-Suggested split (about 3.5 to 4 hours):
+Suggested split (about 3.5 to 4 hours), in the order to do it. Leave section 1 until after the
+lessons: the decisions give some lesson answers away.
 
-| Part | What | Time |
+| Section below | What | Time |
 |---|---|---|
+| 2 and 3 | Lessons 01 to 07: follow each, fill its rubric (section 3), mark its J rows (section 2) | 7 x 15-20 min |
+| 4 | The combined learning check | 60 min |
 | 1 | Decisions A23 onward: accept or overrule | 25 min |
-| 2 | Lessons 01 to 07: follow each, fill its rubric (part 3), mark its J rows (part 2) | 7 x 15-20 min |
-| 3 | The combined learning check (part 4) | 60 min |
-| 4 | Open items and accepted limits (part 5) | 10 min |
+| 5 and 6 | Open items and accepted limits, then close | 10 min |
 
 Where a part says "mark", write `pass` or `fail` (decisions: `accept` or `overrule`) and your
 initials and date. A comment is welcome on any row; a fail or an overrule needs one.
@@ -59,6 +60,7 @@ A row, so it has no place to accept here. A45 and A46 below were among the rows 
 | A52 | Heavy runs on the shared machine (P8-OPS-1 to P8-OPS-4): `tools/heavy.py`, a stdlib queue with priorities and a status view in front of one `flock` per clone (shared by every worktree); `scripts/gate.sh` runs G1-G3 unlocked, then re-locks itself and cleans up the `runs/` entries it made; `tools/mutate.py` (part B) makes its setup checks first, then re-runs itself under `heavy.py`, with `--check` for the checks alone. Departs from phase 8 D8's wording: a mutant whose text is missing or ambiguous refuses the whole run with exit 2 before anything is queued, not one error row and exit 1. High confidence; development tooling only. | | |
 | A53 | Mutation re-runs past RP6's cap (one run per mutants file plus one re-run after its survivors): phase 8 and phase 7 each re-ran the ids a review finding or a load-affected verdict touched (one verdict changed, `p8-httpwire-receivers-not-discarded` killed to equivalent), all under the shared lock; the work did not stop at the cap because an unverified finding is a claim the report cannot make (RP3). Medium confidence. Overrule means dropping the re-run rows from the two mutation reports and keeping first-run verdicts. | | |
 | A54 | Owner-sitting rehearsal: two agent stand-ins (Opus high, Sonnet medium) filled copies of this pack in scratch clones; evaluated in `audits/owner-sitting-rehearsal.md`; it answers nothing here, and their part 4 answers stay out of the repo until you have answered part 4. | | |
+| A55 | Rehearsal findings R3 to R8 fixed before the sitting (wording only: predict-first order in lessons 01 and 03, lesson 03's Predict answer 3, walkthrough 05's bytes-only pairs, this pack's suggested order, split table and 4.2 run time). | | |
 
 Overall comment on part 1:
 
@@ -224,7 +226,8 @@ for the `initialize` request). Nothing else changes.
    server answers to `initialize`, and whether the tour still completes. Give your reasons.
 2. Make the change and commit it yourself on that branch (it is evidence you authored it; do
    not merge it, do not let the agent commit it).
-3. Run the tests (`python3 -m unittest discover -s tests -t .`, the same command 4.3 uses) and `scripts/record.sh --client tour pack-change`, compare, and explain every
+3. Run the tests (`python3 -m unittest discover -s tests -t .`, the same command 4.3 uses; the
+   suite takes about 6.5 minutes) and `scripts/record.sh --client tour pack-change`, compare, and explain every
    difference from your prediction, including the result of the tests.
 
 Prediction (written before running):
