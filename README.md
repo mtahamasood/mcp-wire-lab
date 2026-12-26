@@ -107,7 +107,7 @@ prints the same text on stderr and exits non-zero.
 | `python3 -m tap --trace <file> [--delay\|--drop ...] -- <server command>` | The tap itself, for when you want to put it in front of your own command. `--drop` and `--delay` inject faults (lesson 04). |
 | `python3 -m client <tour\|manual\|server-tour\|matrix> -- <server command>` | The raw client without the tap. `--caps` chooses the capabilities it declares. `--url <url>` instead of `-- <server command>` (tour, manual, server-tour) runs it over Streamable HTTP. |
 | `node clients/sdk/src/main.ts <tour\|server-tour> -- <server command>` | The SDK client without the tap. `--caps` chooses the capabilities it declares; `--era 2026-07-28` (tour only) runs the new era. `--url <url>` instead of `-- <server command>` uses the SDK's HTTP transport. |
-| `python3 tools/mutate.py [--only ID,ID] [--check] <spec.json>` | Mutation runner: applies each exact text replacement in the spec to a temp copy, runs its test command, reports killed or survived (`-h` shows the spec format). It checks the spec, `runs/` and each mutant's text first, then waits its turn for the heavy-run lock; `--check` makes the checks only. |
+| `python3 tools/mutate.py [--only ID,ID] [--check] <spec.json>` | Mutation runner: applies each exact text replacement in the spec to a temp copy, runs its test command, reports killed or survived (`-h` shows the spec format). It checks the spec, `runs/` and each mutant's text first, then waits its turn for the heavy-run lock; `--check` makes the checks only. The table comes at the end; each finished mutant's row also goes to stderr at once (`mutate: row: ...`), so keep stderr in a file to keep the verdicts of a run that is cut off. |
 | `scripts/gate.sh` | Every automated check; needs `uv`. Contributors run it before a commit. |
 | `python3 tools/heavy.py status` | Who holds the heavy-run lock, who is waiting for it, and any mutation run or gate running without it. `python3 tools/heavy.py run [--priority high] -- <command>` runs a heavy command under the lock. |
 
@@ -132,6 +132,10 @@ prints the same text on stderr and exits non-zero.
 - A lesson's output differs from its `expect` block: you are probably on a different commit than the
   submodule pins, or edited a tracked file; `git status` shows it. Undo your edit with `git checkout <file>`.
 - `scripts/gate.sh` says `uvx: command not found`: install [`uv`](https://docs.astral.sh/uv/). Only the gate needs it.
+- If an HTTP recording's tap was killed outright (`kill -9`, out of memory), its server keeps
+  running, with no network port. With no other recording running, find it with
+  `pgrep -af 'index.js streamableHttp'` and end it with `kill -INT <pid>`. A small temporary folder
+  stays behind; it is harmless.
 - To start over, delete `runs/`; it holds nothing else.
 
 ## Status

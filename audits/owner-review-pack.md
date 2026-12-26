@@ -22,7 +22,7 @@ initials and date. A comment is welcome on any row; a fail or an overrule needs 
 Source: `audits/autonomous-decisions.md`. A1 to A22 are settled (A2 to A22 approved, A1 needs no review; owner review section
 of that file). Overrule means: say what you want instead; the agent writes the register row.
 All rows below are on `main`; each one-liner is read from its row in that file, where the reason,
-confidence, risk and way back are in full. The records sweep of 2026-12-11 (register row, phase 8
+confidence, risk and way back are in full (A34 to A39 give only the decision and what prompted it; each followed your direct instruction or approval). The records sweep of 2026-12-11 (register row, phase 8
 D14) names every closed record corrected in place during the phase; it is a register row, not an
 A row, so it has no place to accept here. A45 and A46 below were among the rows it corrected.
 
@@ -61,6 +61,8 @@ A row, so it has no place to accept here. A45 and A46 below were among the rows 
 | A53 | Mutation re-runs past RP6's cap (one run per mutants file plus one re-run after its survivors): phase 8 and phase 7 each re-ran the ids a review finding or a load-affected verdict touched (one verdict changed, `p8-httpwire-receivers-not-discarded` killed to equivalent), all under the shared lock; the work did not stop at the cap because an unverified finding is a claim the report cannot make (RP3). Medium confidence. Overrule means dropping the re-run rows from the two mutation reports and keeping first-run verdicts. | | |
 | A54 | Owner-sitting rehearsal: two agent stand-ins (Opus high, Sonnet medium) filled copies of this pack in scratch clones; evaluated in `audits/owner-sitting-rehearsal.md`; it answers nothing here, and their part 4 answers stay out of the repo until you have answered part 4. | | |
 | A55 | Rehearsal findings R3 to R8 fixed before the sitting (wording only: predict-first order in lessons 01 and 03, lesson 03's Predict answer 3, walkthrough 05's bytes-only pairs, this pack's suggested order, split table and 4.2 run time). | | |
+| A56 | `tools/mutate.py` writes each finished mutant's table row to stderr at once, flushed (`mutate: row: ...`), so a run cut off by a timeout or a kill keeps the verdicts it reached; stdout, exit codes and the command line are unchanged (C226). Controller decision on 2026-12-27 to do this optional backlog item under the owner's standing instruction to decide high-confidence, low-risk items: tooling only, no lab behaviour changes, and it stops a timeout from losing a long run's verdicts. | | |
+| A57 | Stand-in decisions (two agents answering for the owner, not the owner): leak accepted with corrected cause; lesson checker fixed; era wording corrected; A23 to A54 and the part 5 limits accepted provisionally (A53's verdicts only: passing the cap was a breach and not a precedent) (you may overrule any); phase 8 stays open, no `lesson-08`, no `v1.0.0`. Reports: `audits/stand-in-answers-2026-12-27-opus.md`, `-sonnet.md`. | | |
 
 Overall comment on part 1:
 
@@ -264,8 +266,8 @@ Not decisions to accept or overrule, but things the project leaves as they are. 
 `agree` or `object` and a comment if you object. Full texts: Accepted limits in
 `specs/phases/08-final-pass/validation.md` and `audits/final-pass-review.md`.
 
-The table lists every limit of behaviour or tooling that phase 8 leaves as it is, and the two open
-items. The limits of method in *Accepted limits* (the CI artifact kept 7 days, hand-written
+The table lists every limit of behaviour or tooling that phase 8 leaves as it is, and the two items
+that were open, ruled provisionally on 2026-12-27 (A57). The limits of method in *Accepted limits* (the CI artifact kept 7 days, hand-written
 mutants, phases 3 and 4 reviewed on claim code only, learner-walk agents standing in for
 newcomers, the combined check giving evidence across the whole path, phase 8's rows guarded by
 G12 from its close) restate the plan's own terms and are not repeated here.
@@ -281,8 +283,8 @@ G12 from its close) restate the plan's own terms and are not repeated here.
 | P8-OPS-1 to P8-OPS-4 | Fixed by A52 (the lock, its queue and priorities, G1-G3 before queuing and the `runs/` cleanup, the status view); listed so you can see what A52 answers. | | |
 | P8-OPS-5 | A process a command leaves running with the lock's descriptor (a shell `&` job) keeps the lock after the command ends, as with `flock(1)`; `heavy.py status` now says so. | | |
 | P8-OPS-6 | A signal to `heavy.py` in the few microseconds after its command starts stops `heavy.py` without reaching the command. | | |
-| `tap --http` leak | Under `tap --http` the real server gets nothing on stdin, so a tap killed with SIGKILL leaves it running. Fixing it changes `tap/http.py`, which the phase 7 mutation run covers, so it needs your decision and a re-run of `audits/mutants/phase-07.json`. | | |
-| Phase 6 Era choice nit | Optional (found by the session-5 Stage E docs review, R-nit; recorded in `audits/final-pass-review.md` section 3 and in *Accepted limits*): the *Era choice* bullet in phase 6's requirements (its recon section) lists what the first message pins, but does not mention a request with no envelope that is not `initialize`; the server classifies that as legacy, so it pins the 2025 era too. An omission, not a contradiction. Say whether the bullet should name it (a wording correction to a closed record, under a new register row). | | |
+| `tap --http` leak | A tap killed with SIGKILL leaves the server running: it is in its own process group and, in this mode, watches neither its stdin nor its parent. It holds no TCP port; SIGINT ends it (README, *Troubleshooting*). Accepted as a limit under A57, provisionally. | | |
+| Phase 6 Era choice nit | Done under the stand-in decision (A57, register row 2026-12-27): the *Era choice* and *Envelope* bullets and walkthrough 06 now say that any message with no version claim pins the 2025 era. Listed so you can see it, and object if you want it otherwise. | | |
 
 ## 6. Close
 

@@ -6,6 +6,7 @@ import contextlib
 import io
 import os
 import re
+import subprocess
 import tempfile
 import time
 import unittest
@@ -178,8 +179,8 @@ def reap(pid: int) -> None:
 
 class BackgroundChildTest(unittest.TestCase):
     """P8-R7 note (phase 8 Stage A): a block that starts something with `&` leaves nothing behind
-    when it fails, times out or forgets its `kill`; each block runs in its own process group,
-    killed when the block ends."""
+    when it fails, times out or forgets its `kill`; each block runs in its own session, all of
+    which is killed when the block ends."""
 
     def run_block(self, cmd_before: str, after: str = "") -> tuple[list[str], int, float]:
         """Run one block that writes the pid of its background `sleep` to a file; return the
@@ -233,6 +234,35 @@ class BackgroundChildTest(unittest.TestCase):
         errors, pid, _ = self.run_block("$ echo done", "done")
         self.assertEqual(errors, [])
         self.assertFalse(alive(pid), "the background child outlived its block")
+
+    def test_child_in_another_process_group_of_the_session_is_killed(self) -> None:
+        # As the server under `tap --http` is: its own process group, the block's session.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pidfile = root / "child.pid"
+            (root / "docs/lessons").mkdir(parents=True)
+            start = (
+                "import subprocess; p = subprocess.Popen(['sleep', '300'], process_group=0); "
+                f"open('{pidfile}', 'w').write(str(p.pid))"
+            )
+            text = lesson(block(f'$ python3 -c "{start}"'))
+            (root / "docs/lessons/01-x.md").write_text(text, encoding="utf-8")
+            _, errors = check_lessons.check(root, 1)
+            pid = int(pidfile.read_text(encoding="utf-8"))
+        self.addCleanup(reap, pid)
+        self.assertEqual(errors, [])
+        deadline = time.monotonic() + 5
+        while alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertFalse(alive(pid), "a child in a group of its own outlived its block")
+
+    def test_a_process_outside_the_blocks_session_is_not_signalled(self) -> None:
+        other = subprocess.Popen(["sleep", "300"], process_group=0)
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        errors, _, _ = self.run_block("$ echo done", "done")
+        self.assertEqual(errors, [])
+        self.assertIsNone(other.poll(), "the check signalled a process outside the block")
 
     def test_output_of_a_block_with_a_background_child_is_still_checked(self) -> None:
         errors, _, _ = self.run_block("$ echo done", "nothing like it")

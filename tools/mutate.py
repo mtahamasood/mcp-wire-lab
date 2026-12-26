@@ -52,6 +52,12 @@ Prints a Markdown table, then
 Exit codes: 0 every mutant killed or equivalent, 1 a survivor not marked equivalent or an error,
 2 usage or setup problem (a failed setup check, leftovers in `runs/` before a command, a file not
 restored byte for byte, red baseline). Exit 2 stops the run.
+
+The table is printed only when the run completes. As each mutant finishes, its table row is also
+written to stderr, flushed, as `mutate: row: | id | target | result | seconds | note |`, so a run
+that is stopped or killed (SIGKILL too) keeps the verdicts it reached: send stderr to a file
+(`2> FILE`; `grep '^mutate: row: ' FILE`). A mutant whose file was not restored stops the run and
+has no row.
 """
 
 from __future__ import annotations
@@ -389,11 +395,14 @@ def run_mutant(
     return result, secs, note.replace("|", "/").replace("\n", " ")
 
 
+def table_row(row: tuple[str, str, str, float, str]) -> str:
+    mid, target, result, secs, note = row
+    return f"| {mid} | {target} | {result} | {secs:.1f} | {note} |"
+
+
 def table(rows: list[tuple[str, str, str, float, str]]) -> str:
-    lines = ["| id | target | result | seconds | note |", "| --- | --- | --- | --- | --- |"]
-    for mid, target, result, secs, note in rows:
-        lines.append(f"| {mid} | {target} | {result} | {secs:.1f} | {note} |")
-    return "\n".join(lines)
+    head = ["| id | target | result | seconds | note |", "| --- | --- | --- | --- | --- |"]
+    return "\n".join(head + [table_row(r) for r in rows])
 
 
 def exit_on_signal(signum: int, _frame: object) -> None:
@@ -475,6 +484,8 @@ def run(argv: list[str]) -> int:
             for m in mutants:
                 result, secs, note = run_mutant(m, root, copy, timeout)
                 rows.append((m["id"], m["file"], result, secs, note))
+                # Now, not only in the table at the end: a killed run keeps what has finished.
+                print(f"mutate: row: {table_row(rows[-1])}", file=sys.stderr, flush=True)
     except SetupError as e:
         print(f"mutate: {e}", file=sys.stderr)
         return 2

@@ -7,6 +7,34 @@ All notable changes to this repository are recorded here. The format follows
 
 ## [Unreleased]
 
+Phase 8, the final pass (`specs/phases/08-final-pass/`), is open: the owner's review sitting and
+the close remain.
+
+### Added
+
+- `tools/mutate.py` (mutation runs from hand-written mutants) and mutation runs over the claim
+  code of phases 5 to 8 (`audits/mutation-final-pass.md`).
+- `tools/heavy.py`, a priority queue in front of one lock for heavy runs on a shared machine; the
+  gate and `tools/mutate.py` run under it, and `mutate.py --check` checks a mutants file.
+- Records for the owner's sitting: the review pack, a rehearsal of it by two agents, learner walks
+  and an upstream check (2026-12-18: no MCP revision after 2026-07-28).
+
+### Changed
+
+- CI keeps a failed run's traces and stderr files for 7 days and prints a failed recording's
+  `stderr.txt`; the gate runs each end-to-end test once.
+- Lessons, walkthroughs and the README polished: *Predict* answers, a clearer lesson 06, fixes
+  from the learner walks and the rehearsal, a feedback issue template.
+- Walkthrough 06 says that any message with no version claim pins the 2025 era.
+- The tours' cancelled call takes 4 seconds, so the cancel arrives before the tool ends.
+
+### Fixed
+
+- Findings of the review of phases 3 to 7, among them a quadratic SSE parser in the tap, an
+  abandoned exchange with no `http-end` record, and client closes that could hang or lose output.
+- Test flakes over Streamable HTTP and in the SDK tour, and processes left behind by tests, by
+  `tools/mutate.py` and by the lesson checker (a server under `tap --http` included).
+
 ## [0.7.0] - 2026-10-23
 
 Phases 1-7 built and closed; the final pass (LP5) and the phase 2 learning check are still open.
