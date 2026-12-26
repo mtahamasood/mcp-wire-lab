@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import IO
 
@@ -87,12 +88,41 @@ def _capture() -> IO[str]:
     return tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")
 
 
+def _session_members(sid: int) -> list[int]:
+    """Pids of the live processes of session `sid` (Linux, read from /proc; else none)."""
+    found = []
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            fields = stat.read_bytes().rsplit(b")", 1)[1].split()
+        except OSError:
+            continue  # gone
+        if fields[0] != b"Z" and int(fields[3]) == sid:
+            found.append(int(stat.parent.name))
+    return found
+
+
+def _kill_session(sid: int) -> None:
+    """SIGKILL all of session `sid`, until none is left (a dying one may fork)."""
+    for _ in range(10):
+        members = _session_members(sid)
+        if not members:
+            return
+        for pid in members:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        time.sleep(0.02)
+
+
 def run_block(script: str, root: Path) -> tuple[int | None, str]:
-    """Run one block with `bash -eo pipefail` in its own session, and kill that session's whole
-    process group when the block ends, however it ends. A block that starts a tap or a server
-    with `&` and fails (or times out) before its `kill` leaves nothing running, and a background
-    child holding the block's output open cannot keep the check waiting. Returns the exit code
-    (None for a timeout) and what the block printed, stdout then stderr."""
+    """Run one block with `bash -eo pipefail` in its own session, and kill every process of that
+    session when the block ends, however it ends: its process group, and (Linux) any in a group
+    of its own, such as the server under `tap --http`. A block that starts a tap or a server with
+    `&` and fails (or times out) before its `kill` leaves nothing running, unless that process
+    started a session of its own; a background child holding the block's output open cannot keep
+    the check waiting. Returns the exit code (None for a timeout) and what the block printed,
+    stdout then stderr."""
     with _capture() as out, _capture() as err:
         proc = subprocess.Popen(
             ["bash", "-eo", "pipefail", "-c", script],
@@ -109,7 +139,8 @@ def run_block(script: str, root: Path) -> tuple[int | None, str]:
             try:
                 os.killpg(proc.pid, signal.SIGKILL)  # the group id is the pid: new session
             except ProcessLookupError:
-                pass  # nothing of the block is left
+                pass  # nothing of the group is left
+            _kill_session(proc.pid)  # the session id is the pid too
             proc.wait()
         out.seek(0)
         err.seek(0)
