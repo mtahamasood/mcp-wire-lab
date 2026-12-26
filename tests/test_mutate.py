@@ -779,6 +779,42 @@ class MutateTest(unittest.TestCase):
                 self.assertFalse(pid_alive(command_pid), "the command outlived the run")
                 self.assertEqual(sorted(p.name for p in tmpdir.iterdir()), [], "copy left")
 
+    def test_finished_rows_survive_a_kill_during_a_later_mutant(self) -> None:
+        # C226: SIGKILL (an outer `timeout -s KILL`) runs no cleanup and prints no table, so
+        # each mutant's row is on stderr as soon as that mutant has finished.
+        tmp = Path(self._tmp.name)
+        pid_file, log, tmpdir = tmp / "command.pid", tmp / "stderr.log", tmp / "tmpdir"
+        tmpdir.mkdir()
+        self.addCleanup(self.reap_pids, pid_file)
+        # Passes on the baseline; under the mutant, says it runs and then never ends by itself.
+        hang = self.python_command(
+            "import os, sys, time\n"
+            "if 'a * b' in open('calc.py').read():\n"
+            "    open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+            "    time.sleep(120)",
+            str(pid_file),
+        )
+        argv = self.tool_argv(
+            [self.mutant("DONE"), self.mutant("HANGS", new="a * b", command=hang)]
+        )
+        with log.open("w") as err:
+            proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=err,
+                                    env={**self.tool_env(), "TMPDIR": str(tmpdir)})
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        deadline = time.monotonic() + 30
+        while not pid_file.exists() or not pid_file.read_text():
+            self.assertIsNone(proc.poll(), "the tool ended before the second mutant ran")
+            self.assertLess(time.monotonic(), deadline, "the second mutant never ran")
+            time.sleep(0.05)
+        proc.kill()
+        proc.wait()
+        written = log.read_text()
+        self.assertRegex(
+            written, r"(?m)^mutate: row: \| DONE \| calc.py \| killed \| [0-9.]+ \| exit 1.* \|$"
+        )
+        self.assertNotIn("| HANGS |", written)
+
     def test_help_and_check_need_no_heavy_py(self) -> None:
         # C224: the tool alone (no tools/heavy.py beside it) still prints its usage and makes
         # its checks; only a run needs the lock.
